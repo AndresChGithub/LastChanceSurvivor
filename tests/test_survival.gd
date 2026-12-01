@@ -224,3 +224,27 @@ func test_meat_stack_can_be_moved_and_consumed() -> void:
 	check_eq(hotbar.get_slot_item(17), "meat", "food keeps its slot")
 	hotbar.update_inventory({"wood": 3, "meat": 0})
 	check_eq(hotbar.get_slot_item(17), "", "last meat clears slot")
+
+
+func test_damage_event_reports_actual_loss_before_death() -> void:
+	var stats := Stats.new()
+	stats.health = 7
+	var events: Array[int] = []
+	stats.damage_taken.connect(func(amount: int): events.append(amount))
+	stats.changed.connect(func(): events.append(stats.health))
+	stats.take_damage(30)
+	check_eq(events, [7, 0], "actual damage emitted before lethal change")
+	stats.take_damage(5)
+	check_eq(events, [7, 0], "no extra damage at zero health")
+
+
+func test_profile_time_ignores_dead_player() -> void:
+	var account := Game_Data.User_Account.new("test", "")
+	account.record_survival_time(3.5)
+	account.end_run()
+	account.record_survival_time(10.0)
+	check_eq(account.survival_seconds, 3.5, "dead time excluded")
+	account.start_run()
+	account.record_survival_time(2.5)
+	check_eq(account.survival_seconds, 6.0, "lifetime time accumulates")
+	check_eq(account.longest_run_seconds, 3.5, "longest run retained")

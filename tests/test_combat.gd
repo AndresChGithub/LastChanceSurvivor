@@ -127,3 +127,20 @@ func test_player_receives_one_meat_per_enemy() -> void:
 	attacker._hit_enemy(enemy)
 	check_eq(loot.size(), 1, "cannot loot same enemy twice")
 	attacker.free()
+
+
+func test_player_damage_event_caps_overkill_and_counts_kill_once() -> void:
+	var attacker := PlayerScript.new()
+	attacker.equipped_item = "axe"
+	var damage: Array[int] = []
+	var kills: Array[bool] = []
+	attacker.enemy_damaged.connect(func(amount: int, killed: bool):
+		damage.append(amount)
+		kills.append(killed)
+	)
+	attacker._hit_enemy(enemy)
+	attacker._hit_enemy(enemy)
+	attacker._hit_enemy(enemy)
+	check_eq(damage, [20, 10], "actual HP lost, no overkill")
+	check_eq(kills, [false, true], "one kill only")
+	attacker.free()

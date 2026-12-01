@@ -2,6 +2,7 @@
 extends CharacterBody2D
 
 signal resource_collected(resource_type: String, amount: int)
+signal enemy_damaged(amount: int, killed: bool)
 
 const SPEED: float = 360.0
 const EnemyScript = preload("res://Scripts/enemy.gd")
@@ -189,7 +190,14 @@ func try_attack_enemy() -> bool:
 
 
 func _hit_enemy(enemy: EnemyScript) -> void:
-	if is_alive() and enemy.take_damage(attack_damage_for(equipped_item)):
+	if not is_alive():
+		return
+	var before := enemy.health
+	var killed := enemy.take_damage(attack_damage_for(equipped_item))
+	var dealt := before - enemy.health
+	if dealt > 0:
+		enemy_damaged.emit(dealt, killed)
+	if killed:
 		resource_collected.emit("meat", 1)
 
 

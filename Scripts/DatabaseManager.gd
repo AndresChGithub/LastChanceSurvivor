@@ -83,6 +83,15 @@ func _prepare_tables() -> bool:
 			meat INTEGER NOT NULL DEFAULT 0,
 			death_count INTEGER NOT NULL DEFAULT 0,
 			run_ended INTEGER NOT NULL DEFAULT 0,
+			items_gathered INTEGER NOT NULL DEFAULT 0,
+			items_crafted INTEGER NOT NULL DEFAULT 0,
+			enemies_killed INTEGER NOT NULL DEFAULT 0,
+			damage_taken INTEGER NOT NULL DEFAULT 0,
+			damage_dealt INTEGER NOT NULL DEFAULT 0,
+			food_eaten INTEGER NOT NULL DEFAULT 0,
+			survival_seconds REAL NOT NULL DEFAULT 0,
+			run_seconds REAL NOT NULL DEFAULT 0,
+			longest_run_seconds REAL NOT NULL DEFAULT 0,
 			inventory_layout TEXT NOT NULL DEFAULT '[]',
 			PRIMARY KEY (world_id, player_uid)
 		);
@@ -104,7 +113,7 @@ func _prepare_tables() -> bool:
 			push_error(last_error + " " + db.error_message)
 			return false
 
-	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column() and _ensure_run_columns()
+	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column() and _ensure_run_columns() and _ensure_profile_columns()
 
 
 func _ensure_crafting_columns() -> bool:
@@ -174,6 +183,59 @@ func _ensure_run_columns() -> bool:
 				push_error(last_error + " " + db.error_message)
 				return false
 	return true
+
+
+func _ensure_profile_columns() -> bool:
+	if not db.query("PRAGMA table_info(world_players);"):
+		last_error = "Could not inspect profile statistics."
+		return false
+	var columns: Array[String] = []
+	for row in db.query_result:
+		columns.append(str(row["name"]))
+	var counters = ["items_gathered", "items_crafted", "enemies_killed", "damage_taken", "damage_dealt", "food_eaten"]
+	var durations = ["survival_seconds", "run_seconds", "longest_run_seconds"]
+	for column in counters + durations:
+		if column in columns:
+			continue
+		var column_type: String = "INTEGER" if column in counters else "REAL"
+		if not db.query("ALTER TABLE world_players ADD COLUMN %s %s NOT NULL DEFAULT 0;" % [column, column_type]):
+			last_error = "Could not update profile statistics."
+			push_error(last_error + " " + db.error_message)
+			return false
+	return true
+
+
+# Profile totals are scoped to the signed-in account. Include the playable
+# testing world in lifetime statistics but not in the count of created worlds.
+func get_current_profile() -> Dictionary:
+	last_error = ""
+	if not database_ready or not is_signed_in():
+		last_error = "Sign in to view your profile."
+		return {}
+	var sql = """
+		SELECT COALESCE(SUM(death_count), 0) AS deaths,
+			COALESCE(SUM(items_gathered), 0) AS items_gathered,
+			COALESCE(SUM(items_crafted), 0) AS items_crafted,
+			COALESCE(SUM(enemies_killed), 0) AS enemies_killed,
+			COALESCE(SUM(damage_taken), 0) AS damage_taken,
+			COALESCE(SUM(damage_dealt), 0) AS damage_dealt,
+			COALESCE(SUM(food_eaten), 0) AS food_eaten,
+			COALESCE(SUM(survival_seconds), 0) AS survival_seconds,
+			COALESCE(MAX(longest_run_seconds), 0) AS longest_run_seconds
+		FROM world_players WHERE player_uid = ?;
+	"""
+	if not db.query_with_bindings(sql, [get_current_player_uid()]):
+		last_error = "Could not load profile statistics."
+		return {}
+	var profile: Dictionary = db.query_result[0].duplicate(true)
+	var world_sql = "SELECT COUNT(*) AS worlds_created FROM worlds WHERE owner_uid = ? AND is_development = 0;"
+	if not db.query_with_bindings(world_sql, [get_current_player_uid()]):
+		last_error = "Could not load the world count."
+		return {}
+	profile["worlds_created"] = int(db.query_result[0]["worlds_created"])
+	profile["username"] = current_player["username"]
+	profile["account_id"] = current_player["id"]
+	return profile
 
 
 func check_password(password: String) -> String:
@@ -392,7 +454,7 @@ func enter_world(world_id: String) -> bool:
 		last_error = "Could not prepare player for world."
 		return false
 
-	var progress_sql = "SELECT score, pos_x, pos_y, wood, stone, fiber, knife, axe, string, bow, pickaxe, hoe, health, hunger, inventory_layout, meat, death_count, run_ended FROM world_players WHERE world_id = ? AND player_uid = ?;"
+	var progress_sql = "SELECT score, pos_x, pos_y, wood, stone, fiber, knife, axe, string, bow, pickaxe, hoe, health, hunger, inventory_layout, meat, death_count, run_ended, items_gathered, items_crafted, enemies_killed, damage_taken, damage_dealt, food_eaten, survival_seconds, run_seconds, longest_run_seconds FROM world_players WHERE world_id = ? AND player_uid = ?;"
 	if not db.query_with_bindings(progress_sql, [world_id, get_current_player_uid()]):
 		last_error = "Could not load player progress."
 		return false
@@ -413,6 +475,15 @@ func enter_world(world_id: String) -> bool:
 	current_world_seed = world_seed
 	current_account.score = int(progress["score"])
 	current_account.death_count = int(progress["death_count"])
+	current_account.items_gathered = int(progress["items_gathered"])
+	current_account.items_crafted = int(progress["items_crafted"])
+	current_account.enemies_killed = int(progress["enemies_killed"])
+	current_account.damage_taken = int(progress["damage_taken"])
+	current_account.damage_dealt = int(progress["damage_dealt"])
+	current_account.food_eaten = int(progress["food_eaten"])
+	current_account.survival_seconds = float(progress["survival_seconds"])
+	current_account.run_seconds = float(progress["run_seconds"])
+	current_account.longest_run_seconds = float(progress["longest_run_seconds"])
 	current_account.run_ended = int(progress["run_ended"]) != 0
 	current_account.survival.reset_timers()
 	current_account.survival.health = int(progress["health"])
@@ -461,7 +532,8 @@ func save_current_account() -> bool:
 	var sql = """
 		UPDATE world_players SET score = ?, pos_x = ?, pos_y = ?,
 			wood = ?, stone = ?, fiber = ?, knife = ?, axe = ?, string = ?,
-			bow = ?, pickaxe = ?, hoe = ?, health = ?, hunger = ?, inventory_layout = ?, meat = ?, death_count = ?, run_ended = ? WHERE world_id = ? AND player_uid = ?;
+			bow = ?, pickaxe = ?, hoe = ?, health = ?, hunger = ?, inventory_layout = ?, meat = ?, death_count = ?, run_ended = ?,
+			items_gathered = ?, items_crafted = ?, enemies_killed = ?, damage_taken = ?, damage_dealt = ?, food_eaten = ?, survival_seconds = ?, run_seconds = ?, longest_run_seconds = ? WHERE world_id = ? AND player_uid = ?;
 	"""
 	var values = [
 		current_account.score,
@@ -482,6 +554,15 @@ func save_current_account() -> bool:
 		current_account.item_dict.get("meat", 0),
 		current_account.death_count,
 		int(current_account.run_ended),
+		current_account.items_gathered,
+		current_account.items_crafted,
+		current_account.enemies_killed,
+		current_account.damage_taken,
+		current_account.damage_dealt,
+		current_account.food_eaten,
+		current_account.survival_seconds,
+		current_account.run_seconds,
+		current_account.longest_run_seconds,
 		current_world_id,
 		get_current_player_uid()
 	]

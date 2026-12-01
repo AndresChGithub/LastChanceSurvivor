@@ -24,6 +24,16 @@ class User_Account:
 	# values are how many the player has.  
 	var item_dict: Dictionary[String, int] = {"wood": 0, "stone": 0, "fiber": 0, "knife": 0, "axe": 0, "string": 0, "bow": 0, "pickaxe": 0, "hoe": 0, "meat": 0}
 	var inventory_layout: Array[String] = []
+	# Lifetime counters for this world, not cleared by death.
+	var items_gathered: int = 0
+	var items_crafted: int = 0
+	var enemies_killed: int = 0
+	var damage_taken: int = 0
+	var damage_dealt: int = 0
+	var food_eaten: int = 0
+	var survival_seconds: float = 0.0
+	var run_seconds: float = 0.0
+	var longest_run_seconds: float = 0.0
 	var death_count: int = 0
 	var run_ended: bool = false
 	var position: Vector2i
@@ -37,12 +47,20 @@ class User_Account:
 		position = Vector2i(0, 0)
 		score = 0
 		
+	func record_survival_time(delta: float) -> void:
+		if run_ended or survival.health <= 0 or delta <= 0.0:
+			return
+		survival_seconds += delta
+		run_seconds += delta
+		longest_run_seconds = maxf(longest_run_seconds, run_seconds)
+
 	# Keep the account and world, but remove the progress belonging to this run.
 	func end_run() -> void:
 		if run_ended:
 			return
 		run_ended = true
 		death_count += 1
+		run_seconds = 0.0
 		for item in item_dict:
 			item_dict[item] = 0
 		inventory_layout.clear()

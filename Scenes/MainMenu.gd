@@ -27,7 +27,7 @@ func _on_join_multiplayer_pressed() -> void:
 
 
 func _on_profile_pressed() -> void:
-	status_label.text = "Player Profile is coming later."
+	get_tree().change_scene_to_file("res://Scenes/PlayerProfile.tscn")
 
 
 func _on_settings_pressed() -> void:

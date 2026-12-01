@@ -1,6 +1,7 @@
 extends RefCounted
 
 signal changed
+signal damage_taken(amount: int)
 
 const MAX_HEALTH: int = 100
 const MAX_HUNGER: int = 100
@@ -29,7 +30,12 @@ var hunger: int = MAX_HUNGER:
 
 
 func take_damage(amount: int) -> void:
-	health -= maxi(amount, 0)
+	var actual_damage := mini(health, maxi(amount, 0))
+	if actual_damage == 0:
+		return
+	# Record damage before health changes, since a lethal hit saves the run.
+	damage_taken.emit(actual_damage)
+	health -= actual_damage
 
 
 func heal(amount: int) -> void:

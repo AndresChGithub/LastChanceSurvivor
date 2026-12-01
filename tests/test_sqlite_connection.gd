@@ -12,6 +12,7 @@ const WORLD_PLAYER_COLUMNS = [
 	"pos_x", "pos_y", "wood", "stone", "fiber",
 	"knife", "axe", "string", "bow", "pickaxe", "hoe",
 	"health", "hunger", "inventory_layout", "meat", "death_count", "run_ended",
+	"items_gathered", "items_crafted", "enemies_killed", "damage_taken", "damage_dealt", "food_eaten", "survival_seconds", "run_seconds", "longest_run_seconds",
 ]
 
 var tree: SceneTree
@@ -544,3 +545,77 @@ func test_meat_and_death_are_saved_per_world() -> void:
 	check(manager.enter_world(world_a), "return to restarted world")
 	check(not account.run_ended, "restart persisted")
 	check_eq(account.death_count, 1, "death count retained across runs")
+
+
+func test_profile_totals_and_death_persistence() -> void:
+	manager = _open_manager()
+	check(_register_and_login("profile_owner"), "register and login")
+	var world_a: String = manager.create_world("A", 1)
+	var world_b: String = manager.create_world("B", 2)
+	check(manager.enter_world(world_a), "enter A")
+	var account = manager.current_account
+	account.items_gathered = 8
+	account.items_crafted = 2
+	account.enemies_killed = 3
+	account.damage_taken = 60
+	account.damage_dealt = 90
+	account.food_eaten = 1
+	account.record_survival_time(12.5)
+	account.end_run()
+	check_eq(account.run_seconds, 0.0, "death resets current run time")
+	check_eq(account.longest_run_seconds, 12.5, "record survives death")
+	check_eq(account.items_gathered, 8, "gathered total survives death")
+	account.start_run()
+	account.record_survival_time(5.5)
+	check(manager.enter_world(world_b), "switch and save A")
+	check_eq(account.items_gathered, 0, "world B has independent stats")
+	account.items_gathered = 4
+	account.record_survival_time(20.0)
+	check(manager.save_current_account(), "save B")
+	_reopen_manager()
+	check(manager.login_account("profile_owner", PASSWORD), "login after reopen")
+	var profile: Dictionary = manager.get_current_profile()
+	check_eq(int(profile.get("deaths", -1)), 1, "existing death included")
+	check_eq(int(profile.get("items_gathered", -1)), 12, "total across worlds")
+	check_eq(int(profile.get("items_crafted", -1)), 2, "crafted total")
+	check_eq(int(profile.get("enemies_killed", -1)), 3, "kills total")
+	check_eq(int(profile.get("damage_taken", -1)), 60, "damage taken total")
+	check_eq(int(profile.get("damage_dealt", -1)), 90, "damage dealt total")
+	check_eq(int(profile.get("food_eaten", -1)), 1, "food total")
+	check_eq(float(profile.get("survival_seconds", -1)), 38.0, "total alive seconds")
+	check_eq(float(profile.get("longest_run_seconds", -1)), 20.0, "longest, not sum")
+	check_eq(int(profile.get("worlds_created", -1)), 2, "hidden world excluded from count")
+	check(manager.enter_world(world_a), "resume A")
+	check_eq(manager.current_account.run_seconds, 5.5, "run time continues across sessions")
+	manager.current_account.record_survival_time(8.0)
+	check_eq(manager.current_account.longest_run_seconds, 13.5, "resumed run can beat record")
+	check(manager.save_current_account(), "save resumed run")
+	manager.sign_out()
+	check(manager.get_current_profile().is_empty(), "signed-out profile blocked")
+	check(_register_and_login("other_player"), "second account")
+	profile = manager.get_current_profile()
+	check_eq(int(profile.get("items_gathered", -1)), 0, "other account has no first player stats")
+	check_eq(int(profile.get("deaths", -1)), 0, "deaths isolated")
+
+
+func test_profile_columns_migrate_old_world() -> void:
+	manager = _open_manager()
+	check(_register_and_login("old_profile"), "register and login")
+	var world_id: String = manager.create_world("Old", 5)
+	check(manager.enter_world(world_id), "enter world")
+	manager.current_account.item_dict["wood"] = 19
+	manager.current_account.death_count = 4
+	manager.current_account.survival.health = 75
+	check(manager.save_current_account(), "save old progress")
+	for column in ["items_gathered", "items_crafted", "enemies_killed", "damage_taken", "damage_dealt", "food_eaten", "survival_seconds", "run_seconds", "longest_run_seconds"]:
+		check(manager.db.query("ALTER TABLE world_players DROP COLUMN %s;" % column), "simulate old schema")
+	_reopen_manager()
+	check(manager.database_ready, "migration succeeds")
+	check(manager.login_account("old_profile", PASSWORD), "login")
+	check(manager.enter_world(world_id), "load old world")
+	check_eq(manager.current_account.item_dict["wood"], 19, "inventory preserved")
+	check_eq(manager.current_account.survival.health, 75, "health preserved")
+	var profile: Dictionary = manager.get_current_profile()
+	check_eq(int(profile.get("deaths", -1)), 4, "old deaths preserved")
+	check_eq(int(profile.get("items_gathered", -1)), 0, "new stat begins at zero")
+	check_eq(float(profile.get("survival_seconds", -1)), 0.0, "new time begins at zero")

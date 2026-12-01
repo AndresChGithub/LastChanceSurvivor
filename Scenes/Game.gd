@@ -46,6 +46,7 @@ func _ready() -> void:
 	Game_Data.rendered_chunks.clear()
 
 	player.resource_collected.connect(_on_resource_collected)
+	player.enemy_damaged.connect(_on_enemy_damaged)
 	status_timer.timeout.connect(status_label.hide)
 
 	var account = DatabaseManager.current_account
@@ -61,6 +62,7 @@ func _ready() -> void:
 		player.survival = account.survival
 	survival_hud.bind_stats(player.survival)
 	player.survival.changed.connect(_on_survival_changed)
+	player.survival.damage_taken.connect(_on_damage_taken)
 	enemy_spawner.player = player
 	# Enemies use collision layer 4; don't change the shared login player scene.
 	player.collision_mask |= 8
@@ -87,7 +89,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not run_over:
+	if not run_over and player.is_alive():
+		var account = DatabaseManager.current_account
+		if account != null:
+			account.record_survival_time(delta)
 		player.survival.advance_time(delta)
 
 
@@ -109,6 +114,8 @@ func _eat_selected_meat() -> void:
 	if DatabaseManager.current_account != null:
 		inventory = DatabaseManager.current_account.item_dict
 	if player.survival.eat_meat(inventory):
+		if DatabaseManager.current_account != null:
+			DatabaseManager.current_account.food_eaten += 1
 		_show_status("Ate meat (+20 hunger)")
 		_update_inventory()
 	else:
@@ -176,6 +183,7 @@ func _on_resource_collected(resource_type: String, amount: int) -> void:
 		guest_resources[resource_type] += amount
 	else:
 		DatabaseManager.current_account.item_dict[resource_type] += amount
+		DatabaseManager.current_account.items_gathered += amount
 	if resource_type == "meat":
 		_show_status("+%d meat (select and press E to eat)" % amount)
 
@@ -200,6 +208,8 @@ func _on_craft_pressed(item_name: String) -> void:
 		_show_status("Not enough resources to craft " + item_name)
 		return
 
+	if DatabaseManager.current_account != null:
+		DatabaseManager.current_account.items_crafted += 1
 	_show_status("Crafted 1 " + item_name)
 	_update_inventory()
 
@@ -271,6 +281,19 @@ func _on_inventory_toggled(expanded: bool) -> void:
 
 func _on_hotbar_selection_changed(_index: int) -> void:
 	player.equipped_item = survival_hud.hotbar.get_selected_item()
+
+
+func _on_damage_taken(amount: int) -> void:
+	if not run_over and DatabaseManager.current_account != null:
+		DatabaseManager.current_account.damage_taken += amount
+
+
+func _on_enemy_damaged(amount: int, killed: bool) -> void:
+	if run_over or DatabaseManager.current_account == null:
+		return
+	DatabaseManager.current_account.damage_dealt += amount
+	if killed:
+		DatabaseManager.current_account.enemies_killed += 1
 
 
 func _on_survival_changed() -> void:
