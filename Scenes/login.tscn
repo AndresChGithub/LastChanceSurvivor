@@ -1,49 +1,95 @@
 [gd_scene format=3 uid="uid://yd18vln8jo4n"]
 
 [ext_resource type="Script" uid="uid://spo4nm5be525" path="res://Scenes/login.gd" id="1_login"]
+[ext_resource type="Theme" path="res://Scenes/MenuTheme.tres" id="2_theme"]
 
-[node name="Control" type="Control" unique_id=1444421122]
+[node name="Control" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("2_theme")
 script = ExtResource("1_login")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=1818819887]
+[node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.55300003
-anchor_top = 1.0
-anchor_right = 0.55300003
+anchors_preset = 15
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -342.92
-offset_top = -464.0
-offset_right = 250.07999
-offset_bottom = -44.640015
-alignment = 1
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.062745, 0.094118, 0.113725, 1)
 
-[node name="Username" type="LineEdit" parent="VBoxContainer" unique_id=266553149]
-layout_mode = 2
-placeholder_text = "Enter Username"
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Password" type="LineEdit" parent="VBoxContainer" unique_id=1332675918]
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(370, 0)
 layout_mode = 2
-placeholder_text = "Enter Password"
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 14
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.968627, 0.784314, 0.486275, 1)
+text = "LAST CHANCE SURVIVOR"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Center/Panel/Margin/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "SIGN IN"
+horizontal_alignment = 1
+
+[node name="Username" type="LineEdit" parent="Center/Panel/Margin/VBoxContainer"]
+custom_minimum_size = Vector2(0, 29)
+layout_mode = 2
+placeholder_text = "Enter username"
+
+[node name="Password" type="LineEdit" parent="Center/Panel/Margin/VBoxContainer"]
+custom_minimum_size = Vector2(0, 29)
+layout_mode = 2
+placeholder_text = "Enter password"
 secret = true
 
-[node name="Button" type="Button" parent="VBoxContainer" unique_id=763695336]
+[node name="Button" type="Button" parent="Center/Panel/Margin/VBoxContainer"]
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
+theme_override_font_sizes/font_size = 15
 text = "Login"
 
-[node name="StatusLabel" type="Label" parent="VBoxContainer" unique_id=467939591]
+[node name="StatusLabel" type="Label" parent="Center/Panel/Margin/VBoxContainer"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.968627, 0.784314, 0.486275, 1)
 text = "Sign in to play."
+custom_minimum_size = Vector2(0, 32)
+horizontal_alignment = 1
+autowrap_mode = 3
 
-[node name="BackButton" type="Button" parent="VBoxContainer" unique_id=876655217]
+[node name="BackButton" type="Button" parent="Center/Panel/Margin/VBoxContainer"]
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
+theme_override_font_sizes/font_size = 14
 text = "Back"
 
-[connection signal="pressed" from="VBoxContainer/Button" to="." method="_on_login_pressed"]
-[connection signal="pressed" from="VBoxContainer/BackButton" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="Center/Panel/Margin/VBoxContainer/Button" to="." method="_on_login_pressed"]
+[connection signal="pressed" from="Center/Panel/Margin/VBoxContainer/BackButton" to="." method="_on_back_pressed"]

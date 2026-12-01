@@ -7,11 +7,16 @@
 [ext_resource type="Texture2D" uid="uid://d2wvhd6t10s8f" path="res://Assets/arrow_keys.png" id="5_iad67"]
 [ext_resource type="Script" uid="uid://cem5yoy1fnlmo" path="res://Scenes/login_area.gd" id="6_j8yyg"]
 [ext_resource type="Script" uid="uid://ccbh0ty4riv50" path="res://Scenes/signup_area.gd" id="7_t71ox"]
+[ext_resource type="Script" path="res://Scripts/grass_floor.gd" id="grass_floor"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_d13se"]
 size = Vector2(1109, 1692)
 
 [node name="Enter_Screen" type="Node2D" unique_id=562765908]
+
+[node name="GrassFloor" type="Node2D" parent="."]
+z_index = -10
+script = ExtResource("grass_floor")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=872587082]
 

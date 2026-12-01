@@ -1,38 +1,7 @@
 [gd_scene format=3 uid="uid://bdsskaf42ynr3"]
 
 [ext_resource type="Script" uid="uid://buoto8cphkwvj" path="res://Scenes/MainMenu.gd" id="1_menu"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.101961, 0.137255, 0.172549, 1)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.321569, 0.423529, 0.466667, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-shadow_color = Color(0, 0, 0, 0.3)
-shadow_size = 12
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
-bg_color = Color(0.164706, 0.219608, 0.25098, 1)
-border_width_bottom = 3
-border_color = Color(0.058824, 0.090196, 0.101961, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hover"]
-bg_color = Color(0.239216, 0.321569, 0.360784, 1)
-border_width_bottom = 3
-border_color = Color(0.929412, 0.654902, 0.32549, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
+[ext_resource type="Theme" path="res://Scenes/MenuTheme.tres" id="2_theme"]
 
 [node name="MainMenu" type="Control" unique_id=1267475668]
 layout_mode = 3
@@ -41,6 +10,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("2_theme")
 script = ExtResource("1_menu")
 
 [node name="Background" type="ColorRect" parent="." unique_id=1710265728]
@@ -62,94 +32,82 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center" unique_id=1696690250]
-custom_minimum_size = Vector2(470, 0)
+custom_minimum_size = Vector2(400, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="Margin" type="MarginContainer" parent="Center/Panel" unique_id=2105541285]
 layout_mode = 2
-theme_override_constants/margin_left = 36
-theme_override_constants/margin_top = 28
-theme_override_constants/margin_right = 36
-theme_override_constants/margin_bottom = 26
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 10
 
 [node name="Menu" type="VBoxContainer" parent="Center/Panel/Margin" unique_id=2015827071]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="Center/Panel/Margin/Menu" unique_id=1442376154]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.968627, 0.784314, 0.486275, 1)
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 25
 text = "LAST CHANCE SURVIVOR"
 horizontal_alignment = 1
 
 [node name="AccountLabel" type="Label" parent="Center/Panel/Margin/Menu" unique_id=628025231]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.784314, 0.85098, 0.858824, 1)
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "Signed in as ..."
+text_overrun_behavior = 3
 horizontal_alignment = 1
 
 [node name="Spacing" type="Control" parent="Center/Panel/Margin/Menu" unique_id=899919569]
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 3)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="PlayButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=464662634]
-custom_minimum_size = Vector2(0, 49)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 21
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_font_sizes/font_size = 16
 text = "Singleplayer"
 
 [node name="JoinMultiplayerButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=1730199941]
-custom_minimum_size = Vector2(0, 49)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 21
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_font_sizes/font_size = 16
 text = "Join Multiplayer"
 
 [node name="ProfileButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=2146288194]
-custom_minimum_size = Vector2(0, 49)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 21
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_font_sizes/font_size = 16
 text = "Player Profile"
 
 [node name="SettingsButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=2096114899]
-custom_minimum_size = Vector2(0, 49)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 21
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_font_sizes/font_size = 16
 text = "Settings"
 
 [node name="LogOutButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=374346582]
-custom_minimum_size = Vector2(0, 49)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 21
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_font_sizes/font_size = 16
 text = "Log Out"
 
 [node name="QuitButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=450050918]
-custom_minimum_size = Vector2(0, 49)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-theme_override_font_sizes/font_size = 21
-theme_override_styles/normal = SubResource("StyleBoxFlat_button")
-theme_override_styles/hover = SubResource("StyleBoxFlat_hover")
+theme_override_font_sizes/font_size = 16
 text = "Quit"
 
 [node name="StatusLabel" type="Label" parent="Center/Panel/Margin/Menu" unique_id=2134064154]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 25)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.968627, 0.784314, 0.486275, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 autowrap_mode = 3
 metadata/_edit_lock_ = true

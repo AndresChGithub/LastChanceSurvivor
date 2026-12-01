@@ -4,10 +4,16 @@
 [ext_resource type="PackedScene" uid="uid://dbmvljdi817xk" path="res://Scenes/player.tscn" id="1_iukft"]
 [ext_resource type="PackedScene" uid="uid://c87sdbvtrnkf6" path="res://Scenes/SurvivalHUD.tscn" id="3_survival"]
 [ext_resource type="Script" uid="uid://diw7fb8hrspcv" path="res://Scripts/enemy_spawner.gd" id="4_enemy_spawner"]
+[ext_resource type="Script" path="res://Scripts/grass_floor.gd" id="grass_floor"]
 
 [node name="Game" type="Node2D" unique_id=735513906]
 script = ExtResource("1_game")
 allow_guest_testing = true
+
+[node name="GrassFloor" type="Node2D" parent="."]
+z_index = -10
+script = ExtResource("grass_floor")
+use_world_seed = true
 
 [node name="Player" parent="." unique_id=713716686 instance=ExtResource("1_iukft")]
 

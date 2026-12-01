@@ -1,8 +1,8 @@
 extends Control
 
-@onready var username_input: LineEdit = $VBoxContainer/Username
-@onready var password_input: LineEdit = $VBoxContainer/Password
-@onready var status_label: Label = $VBoxContainer/StatusLabel
+@onready var username_input: LineEdit = $Center/Panel/Margin/VBoxContainer/Username
+@onready var password_input: LineEdit = $Center/Panel/Margin/VBoxContainer/Password
+@onready var status_label: Label = $Center/Panel/Margin/VBoxContainer/StatusLabel
 
 
 func good_password(password: String) -> String:

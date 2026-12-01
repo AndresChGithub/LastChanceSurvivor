@@ -53,21 +53,23 @@ func _refresh_worlds(preferred_id: String = "") -> void:
 		var button := Button.new()
 		button.toggle_mode = true
 		button.button_group = group
-		button.custom_minimum_size = Vector2(0, 64)
+		button.custom_minimum_size = Vector2(0, 38)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", 17)
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.add_theme_font_size_override("font_size", 13)
 		button.add_theme_color_override("font_color", Color("f4eee0"))
 		button.add_theme_color_override("font_hover_color", Color("ffffff"))
 		button.add_theme_stylebox_override("normal", _world_style(false))
 		button.add_theme_stylebox_override("hover", _world_style(true))
 		button.add_theme_stylebox_override("pressed", _world_style(true))
 		button.add_theme_stylebox_override("hover_pressed", _world_style(true))
-		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		if bool(world.get("is_development", false)):
-			button.text = "  [TEST] Testing World  |  Seed " + str(world["seed"])
+			button.text = "[TEST] Testing World"
 		else:
-			button.text = "  " + str(world["world_name"]) + "  |  Seed " + str(world["seed"])
+			button.text = str(world["world_name"])
+		button.tooltip_text = str(world["world_name"]) + " | Seed " + str(world["seed"])
 		button.pressed.connect(_select_world.bind(world_id))
 		world_entries.add_child(button)
 
@@ -144,7 +146,7 @@ func _on_create_world_pressed() -> void:
 	world_name_input.clear()
 	seed_input.clear()
 	_refresh_worlds(new_id)
-	status_label.text = "Created '" + name_text + "'. World seed generation hookup is next."
+	status_label.text = "Created '" + name_text + "'. Select Enter World to play."
 
 
 func _on_enter_pressed() -> void:
