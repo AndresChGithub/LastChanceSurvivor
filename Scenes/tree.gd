@@ -24,13 +24,13 @@ func _world_key() -> Vector2i:
 	return Vector2i(global_position.round())
 
 
-func harvest() -> void:
-	if hits_remaining <= 0:
+func harvest(hit_count: int = 1) -> void:
+	if hits_remaining <= 0 or hit_count <= 0:
 		return
 
-	hits_remaining -= 1
-	print("Tree hit! Hits remaining: ", hits_remaining)
-	resources_collected.emit(resource_type, resource_amount)
+	var collected_hits := mini(hit_count, hits_remaining)
+	hits_remaining -= collected_hits
+	resources_collected.emit(resource_type, resource_amount * collected_hits)
 
 	if hits_remaining == 0:
 		DatabaseManager.mark_terrain_broken(_world_key())

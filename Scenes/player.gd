@@ -221,4 +221,8 @@ func try_harvest() -> void:
 			closest_resource = body
 
 	if closest_resource != null:
-		closest_resource.harvest()
+		closest_resource.harvest(harvest_hits_for(equipped_item))
+
+
+static func harvest_hits_for(item: String) -> int:
+	return 3 if item == "pickaxe" else 1

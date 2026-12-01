@@ -144,3 +144,23 @@ func test_player_damage_event_caps_overkill_and_counts_kill_once() -> void:
 	check_eq(damage, [20, 10], "actual HP lost, no overkill")
 	check_eq(kills, [false, true], "one kill only")
 	attacker.free()
+
+
+func test_difficulty_ramps_and_caps() -> void:
+	spawner = Spawner.new()
+	check_eq(spawner.current_spawn_interval(), 15.0, "initial interval")
+	check_eq(spawner.current_population_limit(), 5, "initial cap")
+	spawner.run_seconds = 120.0
+	check_eq(spawner.current_spawn_interval(), 9.0, "faster after two minutes")
+	check_eq(spawner.current_population_limit(), 9, "more enemies after two minutes")
+	spawner.run_seconds = 10000.0
+	check_eq(spawner.current_spawn_interval(), 3.0, "interval has a floor")
+	check_eq(spawner.current_population_limit(), 15, "population has a cap")
+	spawner.run_seconds = 0.0
+	check_eq(spawner.current_spawn_interval(), 15.0, "new run resets difficulty")
+
+
+func test_pickaxe_harvest_strength() -> void:
+	check_eq(PlayerScript.harvest_hits_for("pickaxe"), 3, "pickaxe uses three hits")
+	check_eq(PlayerScript.harvest_hits_for(""), 1, "fists use one hit")
+	check_eq(PlayerScript.harvest_hits_for("axe"), 1, "other items unchanged")

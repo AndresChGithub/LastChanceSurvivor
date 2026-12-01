@@ -51,25 +51,14 @@ func update_inventory(items: Dictionary) -> void:
 		if item_counts.get(item, 0) <= 0:
 			_write_slot(i, "")
 
-	# New stacks prefer their original position, then the first empty slot.
-	for i in range(ITEM_ORDER.size()):
-		var item: String = ITEM_ORDER[i]
+	# New stacks go into the first empty slot, regardless of item type.
+	for item in ITEM_ORDER:
 		if item_counts.get(item, 0) <= 0 or get_layout().has(item):
 			continue
-		var preferred: int = i
-		# Food is easier to use if a free hotbar slot is available.
-		if item == "meat":
-			for j in range(SLOT_COUNT):
-				if get_slot_item(j).is_empty():
-					preferred = j
-					break
-		if get_slot_item(preferred).is_empty():
-			_write_slot(preferred, item)
-		else:
-			for j in range(INVENTORY_SLOT_COUNT):
-				if get_slot_item(j).is_empty():
-					_write_slot(j, item)
-					break
+		for j in range(INVENTORY_SLOT_COUNT):
+			if get_slot_item(j).is_empty():
+				_write_slot(j, item)
+				break
 	_refresh_slots()
 	layout_changed.emit()
 

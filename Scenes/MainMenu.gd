@@ -37,8 +37,8 @@ func _on_settings_pressed() -> void:
 
 
 func _on_log_out_pressed() -> void:
-	# Save any progress from the development world before signing out.
-	if not DatabaseManager.save_current_account():
+	# Save only if the player has entered a world.
+	if not DatabaseManager.current_world_id.is_empty() and not DatabaseManager.save_current_account():
 		status_label.text = "Could not save: " + DatabaseManager.last_error
 		return
 
@@ -48,7 +48,7 @@ func _on_log_out_pressed() -> void:
 
 func _on_quit_pressed() -> void:
 	if DatabaseManager.is_signed_in():
-		if not DatabaseManager.save_current_account():
+		if not DatabaseManager.current_world_id.is_empty() and not DatabaseManager.save_current_account():
 			status_label.text = "Could not save: " + DatabaseManager.last_error
 			return
 	get_tree().quit()
@@ -58,7 +58,7 @@ func _on_admin_pressed() -> void:
 	if not DatabaseManager.is_admin():
 		status_label.text = "Administrator access required."
 		return
-	if not DatabaseManager.save_current_account():
+	if not DatabaseManager.current_world_id.is_empty() and not DatabaseManager.save_current_account():
 		status_label.text = "Could not save: " + DatabaseManager.last_error
 		return
 	get_tree().change_scene_to_file("res://Scenes/AdminPanel.tscn")

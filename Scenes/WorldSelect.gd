@@ -1,7 +1,6 @@
 extends Control
 
 # Singleplayer world selection. Existing worlds are saved by DatabaseManager.
-# The testing world is shown here even though get_owned_worlds() hides it.
 const MAIN_MENU_SCENE: String = "res://Scenes/MainMenu.tscn"
 const GAME_SCENE: String = "res://Scenes/Game.tscn"
 
@@ -30,18 +29,8 @@ func _ready() -> void:
 func _refresh_worlds(preferred_id: String = "") -> void:
 	_worlds.clear()
 
-	var test_id: String = "dev_" + DatabaseManager.get_current_player_uid()
-	_worlds.append({
-		"world_id": test_id,
-		"world_name": "Testing World",
-		"seed": Game_Data.seed,
-		"is_development": true
-	})
-
 	for world in DatabaseManager.get_owned_worlds():
-		var entry: Dictionary = world.duplicate(true)
-		entry["is_development"] = false
-		_worlds.append(entry)
+		_worlds.append(world.duplicate(true))
 
 	for child in world_entries.get_children():
 		world_entries.remove_child(child)
@@ -65,10 +54,7 @@ func _refresh_worlds(preferred_id: String = "") -> void:
 		button.add_theme_stylebox_override("hover", _world_style(true))
 		button.add_theme_stylebox_override("pressed", _world_style(true))
 		button.add_theme_stylebox_override("hover_pressed", _world_style(true))
-		if bool(world.get("is_development", false)):
-			button.text = "[TEST] Testing World"
-		else:
-			button.text = str(world["world_name"])
+		button.text = str(world["world_name"])
 		button.tooltip_text = str(world["world_name"]) + " | Seed " + str(world["seed"])
 		button.pressed.connect(_select_world.bind(world_id))
 		world_entries.add_child(button)
@@ -115,11 +101,10 @@ func _update_selection_details() -> void:
 		if str(world["world_id"]) != _selected_world_id:
 			continue
 		selected_name.text = str(world["world_name"])
-		var description: String = "Development save" if bool(world.get("is_development", false)) else "Singleplayer save"
-		selected_details.text = description + "\nSeed: " + str(world["seed"])
+		selected_details.text = "Singleplayer save\nSeed: " + str(world["seed"])
 		return
 	selected_name.text = "No world selected"
-	selected_details.text = "Select a world from the list."
+	selected_details.text = "Create a world to begin." if _worlds.is_empty() else "Select a world from the list."
 
 
 func _on_create_world_pressed() -> void:

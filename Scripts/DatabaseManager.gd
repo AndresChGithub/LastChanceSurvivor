@@ -3,7 +3,7 @@ extends Node
 # Autoload: DatabaseManager
 # Accounts have permanent UIDs. Each world has its own ID and seed.
 # Player progress and harvested terrain are stored per world, not per account.
-# Until the world-select menu exists, login opens a hidden development world.
+# Login authenticates the account; world selection is a separate step.
 # This is local-only authentication, not secure online identity verification.
 
 @export var db_path: String = "user://last_chance_survivor.db"
@@ -220,7 +220,7 @@ func _ensure_role_column() -> bool:
 
 
 # Profile totals are scoped to the signed-in account. Include the playable
-# testing world in lifetime statistics but not in the count of created worlds.
+# legacy testing world in lifetime statistics but not in the count of created worlds.
 func get_current_profile() -> Dictionary:
 	last_error = ""
 	if not database_ready or not is_signed_in():
@@ -327,15 +327,6 @@ func login_account(username: String, password: String) -> bool:
 
 	current_account = Game_Data.User_Account.new(str(current_player["username"]), "")
 
-	# Temporary compatibility: Game.tscn currently launches directly after login.
-	# Every account gets its own hidden test world, separate from real world saves.
-	var development_world_id: String = "dev_" + get_current_player_uid()
-	if not _ensure_development_world(development_world_id):
-		sign_out()
-		return false
-	if not enter_world(development_world_id):
-		sign_out()
-		return false
 
 	last_error = ""
 	return true
@@ -402,18 +393,8 @@ func rename_current_account(new_username: String) -> bool:
 	return not current_player.is_empty()
 
 
-func _ensure_development_world(world_id: String) -> bool:
-	# The development world's seed matches the generator's current fixed seed.
-	var sql = "INSERT OR IGNORE INTO worlds (world_id, owner_uid, world_name, seed, is_development) VALUES (?, ?, ?, ?, 1);"
-	if not db.query_with_bindings(sql, [world_id, get_current_player_uid(), "Development World", Game_Data.seed]):
-		last_error = "Could not create development world."
-		push_error(last_error + " " + db.error_message)
-		return false
-	return true
-
-
 func create_world(world_name: String, seed: int) -> String:
-	# Future World Select menu will call this. It does NOT start Game.tscn yet.
+	# Create a world without entering it.
 	last_error = ""
 	if not database_ready or not is_signed_in():
 		last_error = "Sign in before creating a world."
@@ -433,7 +414,7 @@ func create_world(world_name: String, seed: int) -> String:
 
 
 func get_owned_worlds() -> Array[Dictionary]:
-	# The hidden development world does not appear in the normal world list.
+	# Keep legacy development saves out of the normal world list.
 	var worlds: Array[Dictionary] = []
 	if not database_ready or not is_signed_in():
 		return worlds
@@ -454,7 +435,7 @@ func enter_world(world_id: String) -> bool:
 		last_error = "Sign in before loading a world."
 		return false
 
-	var sql = "SELECT world_id, seed FROM worlds WHERE world_id = ? AND owner_uid = ?;"
+	var sql = "SELECT world_id, seed FROM worlds WHERE world_id = ? AND owner_uid = ? AND is_development = 0;"
 	if not db.query_with_bindings(sql, [world_id, get_current_player_uid()]):
 		last_error = "Could not look up world."
 		return false
@@ -705,7 +686,7 @@ func admin_list_worlds(uid: String) -> Array[Dictionary]:
 			p.meat, p.death_count, p.run_ended, p.health
 		FROM worlds w LEFT JOIN world_players p
 			ON p.world_id = w.world_id AND p.player_uid = w.owner_uid
-		WHERE w.owner_uid = ? ORDER BY w.is_development, w.created_at DESC;
+		WHERE w.owner_uid = ? AND w.is_development = 0 ORDER BY w.created_at DESC;
 	"""
 	if not db.query_with_bindings(sql, [uid]):
 		last_error = "Could not load worlds."
@@ -756,7 +737,7 @@ func admin_set_resources(uid: String, world_id: String, wood: int, stone: int, f
 	var sql = """
 		UPDATE world_players SET wood = ?, stone = ?, fiber = ?, meat = ?
 		WHERE world_id = ? AND player_uid = ? AND run_ended = 0 AND health > 0
-		AND EXISTS (SELECT 1 FROM worlds WHERE world_id = ? AND owner_uid = ?);
+		AND EXISTS (SELECT 1 FROM worlds WHERE world_id = ? AND owner_uid = ? AND is_development = 0);
 	"""
 	if not db.query_with_bindings(sql, [wood, stone, fiber, meat, world_id, uid, world_id, uid]):
 		last_error = "Could not update resources."

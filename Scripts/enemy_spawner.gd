@@ -5,6 +5,11 @@ const ENEMY_SCENE = preload("res://Scenes/Enemy.tscn")
 
 @export var max_enemies: int = 5
 @export var spawn_interval: float = 15.0
+@export var difficulty_step_seconds: float = 60.0
+@export var interval_reduction: float = 3.0
+@export var minimum_spawn_interval: float = 3.0
+@export var extra_enemies_per_step: int = 2
+@export var maximum_population: int = 15
 @export var initial_delay: float = 3.0
 @export var min_spawn_distance: float = 180.0
 @export var max_spawn_distance: float = 230.0
@@ -13,6 +18,7 @@ const ENEMY_SCENE = preload("res://Scenes/Enemy.tscn")
 var player: Node2D
 var enemies: Array[Node2D] = []
 var time_until_spawn: float = 0.0
+var run_seconds: float = 0.0
 var rng := RandomNumberGenerator.new()
 
 
@@ -37,18 +43,31 @@ func _physics_process(delta: float) -> void:
 	if not player.call("is_alive"):
 		return
 
-	time_until_spawn -= delta
+	run_seconds += delta
+	time_until_spawn = minf(time_until_spawn, current_spawn_interval()) - delta
 	if time_until_spawn <= 0.0:
-		if enemies.size() < max_enemies:
-			time_until_spawn = spawn_interval if spawn_enemy() else 1.0
+		if enemies.size() < current_population_limit():
+			time_until_spawn = current_spawn_interval() if spawn_enemy() else 1.0
 		else:
 			time_until_spawn = 1.0
+
+
+func difficulty_stage() -> int:
+	return floori(run_seconds / maxf(difficulty_step_seconds, 1.0))
+
+
+func current_spawn_interval() -> float:
+	return maxf(minimum_spawn_interval, spawn_interval - difficulty_stage() * interval_reduction)
+
+
+func current_population_limit() -> int:
+	return mini(maximum_population, max_enemies + difficulty_stage() * extra_enemies_per_step)
 
 
 func spawn_enemy() -> bool:
 	if not is_instance_valid(player) or not player.call("is_alive"):
 		return false
-	if enemies.size() >= max_enemies:
+	if enemies.size() >= current_population_limit():
 		return false
 
 	# Try a few positions so enemies do not spawn inside solid terrain.

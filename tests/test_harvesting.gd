@@ -67,3 +67,24 @@ func test_hitting_a_broken_object_gives_nothing() -> void:
 	node.harvest()
 	node.harvest()
 	check_eq(collected.size(), before, "extra hits after breaking should not give resources")
+
+
+func test_pickaxe_harvests_all_three_hits_from_each_resource() -> void:
+	for scene_path in SCENES:
+		collected.clear()
+		var node := _spawn(scene_path)
+		node.harvest(3)
+		check_eq(collected, [[SCENES[scene_path], 3]], "three resources from a fresh node")
+		check_eq(node.hits_remaining, 0, "all hits consumed")
+		check(node.is_queued_for_deletion(), "node removed")
+
+
+func test_pickaxe_only_collects_remaining_hits() -> void:
+	var node := _spawn("res://Scenes/Tree.tscn")
+	node.harvest()
+	node.harvest()
+	collected.clear()
+	node.harvest(3)
+	check_eq(collected, [["wood", 1]], "only one resource left")
+	node.harvest(3)
+	check_eq(collected.size(), 1, "no duplicate reward")

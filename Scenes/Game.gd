@@ -58,12 +58,18 @@ func _ready() -> void:
 		)
 		return
 
+	if account != null and DatabaseManager.current_world_id.is_empty():
+		get_tree().call_deferred("change_scene_to_file", "res://Scenes/WorldSelect.tscn")
+		return
+
 	if account != null:
 		player.survival = account.survival
 	survival_hud.bind_stats(player.survival)
 	player.survival.changed.connect(_on_survival_changed)
 	player.survival.damage_taken.connect(_on_damage_taken)
 	enemy_spawner.player = player
+	if account != null:
+		enemy_spawner.run_seconds = account.run_seconds
 	# Enemies use collision layer 4; don't change the shared login player scene.
 	player.collision_mask |= 8
 	survival_hud.hotbar.selection_changed.connect(_on_hotbar_selection_changed)

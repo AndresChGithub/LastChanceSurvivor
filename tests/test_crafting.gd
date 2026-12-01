@@ -27,10 +27,10 @@ func test_failed_craft_does_not_change_inventory() -> void:
 
 func test_crafting_bow_uses_crafted_string() -> void:
 	var crafting := CraftingScript.new()
-	var inventory = {"wood": 5, "fiber": 6}
+	var inventory = {"wood": 12, "fiber": 24}
 	check(not crafting.can_craft("bow", inventory), "bow requires string")
-	check(crafting.craft("string", inventory), "first string")
-	check(crafting.craft("string", inventory), "second string")
+	for i in range(4):
+		check(crafting.craft("string", inventory), "craft string %d" % i)
 	check(crafting.craft("bow", inventory), "bow crafted")
 	check_eq(inventory["string"], 0, "string spent")
 	check_eq(inventory["wood"], 0, "wood spent")

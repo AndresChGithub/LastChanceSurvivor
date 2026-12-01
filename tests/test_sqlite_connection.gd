@@ -197,7 +197,9 @@ func test_login_correct_password_signs_in() -> void:
 		check_eq(manager.current_account.username, "ivy", "current_account username")
 	check_eq(manager.get_current_player_uid(), str(manager.get_player("ivy")["player_uid"]),
 		"current uid matches the stored uid")
-	check(not manager.current_world_id.is_empty(), "login should enter the development world")
+	check_eq(manager.current_world_id, "", "login does not enter a world")
+	check_eq(_count("SELECT COUNT(*) FROM worlds;"), 0, "login creates no test world")
+	check_eq(manager.get_owned_worlds().size(), 0, "new account has no worlds")
 
 
 func test_sign_out_clears_session() -> void:
@@ -228,6 +230,8 @@ func test_rename_account() -> void:
 func test_progress_survives_closing_and_reopening_database() -> void:
 	manager = _open_manager()
 	check(_register_and_login("carol"), "register and login")
+	var world_id: String = manager.create_world("Carol world", 1)
+	check(manager.enter_world(world_id), "enter world")
 	manager.current_account.score = 120
 	manager.current_account.position = Vector2i(15, -7)
 	manager.current_account.item_dict["wood"] = 30
@@ -237,6 +241,7 @@ func test_progress_survives_closing_and_reopening_database() -> void:
 	_reopen_manager()
 
 	check(manager.login_account("carol", PASSWORD), "carol should still log in after reopening")
+	check(manager.enter_world(world_id), "reopen saved world")
 	var account = manager.current_account
 	if account:
 		check_eq(account.score, 120, "score after reopen")
@@ -249,15 +254,20 @@ func test_progress_survives_closing_and_reopening_database() -> void:
 func test_unsaved_changes_are_not_written() -> void:
 	manager = _open_manager()
 	_register_and_login("dave")
+	var world_id: String = manager.create_world("Dave world", 2)
+	check(manager.enter_world(world_id), "enter world")
 	manager.current_account.score = 999  # never saved
 	manager.sign_out()
 	manager.login_account("dave", PASSWORD)
+	check(manager.enter_world(world_id), "reopen world")
 	check_eq(manager.current_account.score, 0, "unsaved score should not persist")
 
 
 func test_broken_terrain_survives_reopening() -> void:
 	manager = _open_manager()
 	_register_and_login("lena")
+	var world_id: String = manager.create_world("Lena world", 3)
+	check(manager.enter_world(world_id), "enter world")
 	var spot := Vector2i(300, -420)
 	manager.mark_terrain_broken(spot)
 	check(manager.is_terrain_broken(spot), "marked terrain is broken right away")
@@ -265,6 +275,7 @@ func test_broken_terrain_survives_reopening() -> void:
 
 	_reopen_manager()
 	manager.login_account("lena", PASSWORD)
+	check(manager.enter_world(world_id), "reopen world")
 	check(manager.is_terrain_broken(spot), "broken terrain remembered after reopen")
 	check(not manager.is_terrain_broken(Vector2i(301, -420)), "neighbouring spot not broken")
 
@@ -282,6 +293,11 @@ func test_create_world_requires_sign_in_and_name() -> void:
 func test_created_world_is_listed_and_dev_world_is_hidden() -> void:
 	manager = _open_manager()
 	_register_and_login("ned")
+	var uid: String = manager.get_current_player_uid()
+	var legacy_id: String = "dev_" + uid
+	check(manager.db.query_with_bindings("INSERT INTO worlds (world_id, owner_uid, world_name, seed, is_development) VALUES (?, ?, ?, ?, 1);", [legacy_id, uid, "Development World", 1]), "simulate old test world")
+	check(not manager.enter_world(legacy_id), "legacy world cannot be entered")
+	check_eq(_count("SELECT COUNT(*) FROM worlds;"), 1, "old record preserved")
 	var world_id: String = manager.create_world("  Island  ", 98765)
 	check(not world_id.is_empty(), "create_world returned an id")
 
@@ -356,9 +372,9 @@ func test_crafted_items_persist_in_the_correct_world() -> void:
 	var world_b: String = manager.create_world("B", 2)
 	check(manager.enter_world(world_a), "enter A")
 	var inventory: Dictionary = manager.current_account.item_dict
-	inventory["wood"] = 2
-	inventory["stone"] = 3
-	inventory["fiber"] = 1
+	inventory["wood"] = 5
+	inventory["stone"] = 8
+	inventory["fiber"] = 3
 	var crafting := preload("res://Scripts/crafting.gd").new()
 	check(crafting.craft("knife", inventory), "craft a knife")
 	for item in ["axe", "string", "bow", "pickaxe", "hoe"]:
@@ -645,6 +661,8 @@ func test_admin_role_migration_preserves_account_and_progress() -> void:
 func test_admin_methods_deny_regular_and_signed_out_accounts() -> void:
 	manager = _open_manager()
 	check(_register_and_login("regular"), "register and login")
+	var regular_world: String = manager.create_world("Regular world", 6)
+	check(manager.enter_world(regular_world), "enter world")
 	var uid: String = manager.get_current_player_uid()
 	var world: String = manager.current_world_id
 	check(not manager.is_admin(), "regular account cannot administer")
@@ -678,6 +696,8 @@ func test_admin_can_read_and_edit_only_selected_saved_world() -> void:
 	_promote_test_admin("administrator")
 	check(manager.login_account("administrator", PASSWORD), "admin login")
 	check(manager.is_admin(), "admin role is recognized")
+	var admin_world: String = manager.create_world("Admin world", 4)
+	check(manager.enter_world(admin_world), "enter admin world")
 	var accounts: Array = manager.admin_list_accounts()
 	check_eq(accounts.size(), 2, "admin sees both accounts")
 	for account in accounts:
@@ -685,7 +705,7 @@ func test_admin_can_read_and_edit_only_selected_saved_world() -> void:
 	var profile: Dictionary = manager.admin_get_profile(uid)
 	check_eq(int(profile.get("items_gathered", -1)), 7, "admin sees survivor totals")
 	check_eq(int(profile.get("worlds_created", -1)), 3, "created world count")
-	check_eq(manager.admin_list_worlds(uid).size(), 4, "includes unvisited and test worlds")
+	check_eq(manager.admin_list_worlds(uid).size(), 3, "includes unvisited real worlds only")
 	check(not manager.admin_set_resources(uid, unvisited, 1, 2, 3, 4), "cannot edit unvisited world")
 	check(not manager.admin_set_resources(uid, a, -1, 0, 0, 0), "negative resource rejected")
 	check(not manager.admin_set_resources(uid, manager.current_world_id, 1, 2, 3, 4), "mismatched owner rejected")
@@ -709,6 +729,8 @@ func test_admin_edit_own_session_and_revocation() -> void:
 	check(_register_and_login("owner"), "register owner")
 	_promote_test_admin("owner")
 	check(manager.login_account("owner", PASSWORD), "admin logs in")
+	var owned_world: String = manager.create_world("Own world", 5)
+	check(manager.enter_world(owned_world), "enter own world")
 	var uid: String = manager.get_current_player_uid()
 	var world: String = manager.current_world_id
 	check(manager.admin_set_resources(uid, world, 5, 6, 7, 8), "edit active own world")

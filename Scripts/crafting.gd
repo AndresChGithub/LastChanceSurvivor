@@ -12,33 +12,34 @@ class CraftableItem:
 
 var recipe_book: Array[CraftableItem] = [
 	CraftableItem.new("knife", {
-		"wood": 2,
-		"stone": 3,
-		"fiber": 1
-	}),
-	CraftableItem.new("axe", {
-		"wood": 4,
-		"stone": 5,
-		"fiber": 2
-	}),
-	CraftableItem.new("string", {
+		"wood": 5,
+		"stone": 8,
 		"fiber": 3
 	}),
+	CraftableItem.new("axe", {
+		"wood": 10,
+		"stone": 12,
+		"fiber": 5
+	}),
+	CraftableItem.new("string", {
+		"fiber": 6
+	}),
 	CraftableItem.new("bow", {
-		"string": 2,
-		"wood": 5
+		"string": 4,
+		"wood": 12
 	}),
 	CraftableItem.new("pickaxe", {
-		"wood": 5,
-		"stone": 6,
-		"fiber": 2
+		"wood": 10,
+		"stone": 12,
+		"fiber": 4
 	}),
 	CraftableItem.new("hoe", {
-		"wood": 5,
-		"stone": 4,
-		"fiber": 2
+		"wood": 12,
+		"stone": 10,
+		"fiber": 5
 	})
 ]
+
 
 func get_recipe(item_name: String) -> CraftableItem:
 	for item in recipe_book:
