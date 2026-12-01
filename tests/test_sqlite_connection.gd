@@ -10,6 +10,8 @@ const PLAYER_COLUMNS = ["id", "player_uid", "username", "password_hash", "passwo
 const WORLD_PLAYER_COLUMNS = [
 	"world_id", "player_uid", "level", "coins", "score",
 	"pos_x", "pos_y", "wood", "stone", "fiber",
+	"knife", "axe", "string", "bow", "pickaxe", "hoe",
+	"health", "hunger",
 ]
 
 var tree: SceneTree
@@ -344,3 +346,92 @@ func test_cannot_enter_another_players_world() -> void:
 	check(not manager.enter_world(ritas_world), "sam should not be able to load rita's world")
 	check_eq(manager.last_error, "This world does not belong to the current account.", "error message")
 	check(manager.current_world_id != ritas_world, "sam did not end up in rita's world")
+
+
+func test_crafted_items_persist_in_the_correct_world() -> void:
+	manager = _open_manager()
+	check(_register_and_login("crafter"), "register and login")
+	var world_a: String = manager.create_world("A", 1)
+	var world_b: String = manager.create_world("B", 2)
+	check(manager.enter_world(world_a), "enter A")
+	var inventory: Dictionary = manager.current_account.item_dict
+	inventory["wood"] = 2
+	inventory["stone"] = 3
+	inventory["fiber"] = 1
+	var crafting := preload("res://Scripts/crafting.gd").new()
+	check(crafting.craft("knife", inventory), "craft a knife")
+	for item in ["axe", "string", "bow", "pickaxe", "hoe"]:
+		inventory[item] = 2
+	check(manager.save_current_account(), "save crafted inventory")
+	check(manager.enter_world(world_b), "enter B")
+	for item in ["knife", "axe", "string", "bow", "pickaxe", "hoe"]:
+		check_eq(manager.current_account.item_dict[item], 0, "no crafted items in B: " + item)
+	_reopen_manager()
+	check(manager.login_account("crafter", PASSWORD), "log back in")
+	check(manager.enter_world(world_a), "reenter A")
+	check_eq(manager.current_account.item_dict["knife"], 1, "knife persisted")
+	check_eq(manager.current_account.item_dict["wood"], 0, "spent wood persisted")
+	check_eq(manager.current_account.item_dict["stone"], 0, "spent stone persisted")
+	check_eq(manager.current_account.item_dict["fiber"], 0, "spent fiber persisted")
+	for item in ["axe", "string", "bow", "pickaxe", "hoe"]:
+		check_eq(manager.current_account.item_dict[item], 2, "item persisted: " + item)
+
+
+func test_crafting_columns_migrate_existing_world() -> void:
+	manager = _open_manager()
+	check(_register_and_login("migration"), "register and login")
+	var world_id: String = manager.create_world("Old world", 99)
+	check(manager.enter_world(world_id), "enter old world")
+	manager.current_account.item_dict["wood"] = 12
+	check(manager.save_current_account(), "save old wood")
+	# Simulate a save from before crafting was added.
+	for item in ["knife", "axe", "string", "bow", "pickaxe", "hoe"]:
+		check(manager.db.query("ALTER TABLE world_players DROP COLUMN %s;" % item), "remove crafting column: " + item)
+	_reopen_manager()
+	check(manager.database_ready, "database reopened with migration")
+	check(manager.login_account("migration", PASSWORD), "existing account works")
+	check(manager.enter_world(world_id), "existing world works")
+	check_eq(manager.current_account.item_dict["wood"], 12, "old wood preserved")
+	for item in ["knife", "axe", "string", "bow", "pickaxe", "hoe"]:
+		check_eq(manager.current_account.item_dict[item], 0, "migrated item starts at zero: " + item)
+
+
+func test_survival_stats_persist_per_world() -> void:
+	manager = _open_manager()
+	check(_register_and_login("survivor"), "register and login")
+	var world_a: String = manager.create_world("A", 1)
+	var world_b: String = manager.create_world("B", 2)
+	check(manager.enter_world(world_a), "enter A")
+	manager.current_account.survival.take_damage(32)
+	manager.current_account.survival.reduce_hunger(41)
+	manager.current_account.item_dict["knife"] = 2
+	check(manager.save_current_account(), "save survival stats")
+	check(manager.enter_world(world_b), "enter B")
+	check_eq(manager.current_account.survival.health, 100, "B health starts full")
+	check_eq(manager.current_account.survival.hunger, 100, "B hunger starts full")
+	_reopen_manager()
+	check(manager.login_account("survivor", PASSWORD), "log in after reopening")
+	check(manager.enter_world(world_a), "return to A")
+	check_eq(manager.current_account.survival.health, 68, "A health persisted")
+	check_eq(manager.current_account.survival.hunger, 59, "A hunger persisted")
+	check_eq(manager.current_account.item_dict["knife"], 2, "A crafted items preserved")
+
+
+func test_survival_migration_preserves_existing_inventory() -> void:
+	manager = _open_manager()
+	check(_register_and_login("old_survivor"), "register and login")
+	var world_id: String = manager.create_world("Old world", 99)
+	check(manager.enter_world(world_id), "enter old world")
+	manager.current_account.item_dict["wood"] = 12
+	manager.current_account.item_dict["knife"] = 3
+	check(manager.save_current_account(), "save existing items")
+	for column in ["health", "hunger"]:
+		check(manager.db.query("ALTER TABLE world_players DROP COLUMN %s;" % column), "remove column: " + column)
+	_reopen_manager()
+	check(manager.database_ready, "database reopened with migration")
+	check(manager.login_account("old_survivor", PASSWORD), "old account works")
+	check(manager.enter_world(world_id), "old world works")
+	check_eq(manager.current_account.item_dict["wood"], 12, "wood preserved")
+	check_eq(manager.current_account.item_dict["knife"], 3, "crafted knife preserved")
+	check_eq(manager.current_account.survival.health, 100, "migrated health starts full")
+	check_eq(manager.current_account.survival.hunger, 100, "migrated hunger starts full")
