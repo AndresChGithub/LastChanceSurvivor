@@ -6,6 +6,8 @@
 [ext_resource type="Script" uid="uid://diw7fb8hrspcv" path="res://Scripts/enemy_spawner.gd" id="4_enemy_spawner"]
 [ext_resource type="Script" path="res://Scripts/grass_floor.gd" id="grass_floor"]
 
+[ext_resource type="PackedScene" path="res://Scenes/MobileControls.tscn" id="5_mobile"]
+
 [node name="Game" type="Node2D" unique_id=735513906]
 script = ExtResource("1_game")
 allow_guest_testing = true
@@ -132,6 +134,10 @@ alignment = 0
 
 [node name="SurvivalHUD" parent="CanvasLayer/HUD" unique_id=931919359 instance=ExtResource("3_survival")]
 layout_mode = 1
+
+[node name="MobileControls" parent="CanvasLayer/HUD" instance=ExtResource("5_mobile")]
+layout_mode = 1
+player_path = NodePath("../../../Player")
 
 [node name="DeathScreen" type="ColorRect" parent="CanvasLayer/HUD" unique_id=1430869218]
 visible = false

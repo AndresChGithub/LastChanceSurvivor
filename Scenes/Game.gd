@@ -6,6 +6,7 @@ extends Node2D
 # Ids for the items in the top-right menu dropdown.
 enum MenuItem { ACCOUNT, SAVE, SAVE_AND_EXIT, ADD_TEST_WOOD }
 
+@onready var mobile_controls = $CanvasLayer/HUD/MobileControls
 @onready var player: CharacterBody2D = $Player
 @onready var enemy_spawner = $EnemySpawner
 @onready var survival_hud = $CanvasLayer/HUD/SurvivalHUD
@@ -88,6 +89,8 @@ func _ready() -> void:
 		player.position = Vector2(account.position)
 
 	_update_inventory()
+	mobile_controls.interact_requested.connect(player.mobile_interact)
+	mobile_controls.eat_requested.connect(_eat_selected_meat)
 	new_run_button.pressed.connect(_on_new_run_pressed)
 	death_menu_button.pressed.connect(_on_death_menu_pressed)
 	if (account != null and account.run_ended) or player.survival.health == 0:
@@ -113,6 +116,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _eat_selected_meat() -> void:
+	if run_over or not player.is_alive():
+		return
 	if survival_hud.hotbar.get_selected_item() != "meat":
 		_show_status("Select meat in the hotbar to eat")
 		return
@@ -191,13 +196,18 @@ func _on_resource_collected(resource_type: String, amount: int) -> void:
 		DatabaseManager.current_account.item_dict[resource_type] += amount
 		DatabaseManager.current_account.items_gathered += amount
 	if resource_type == "meat":
-		_show_status("+%d meat (select and press E to eat)" % amount)
+		if mobile_controls.mobile_enabled:
+			_show_status("+%d meat (select and tap Eat)" % amount)
+		else:
+			_show_status("+%d meat (select and press E to eat)" % amount)
 
 	_update_inventory()
 
 
 func _toggle_crafting() -> void:
 	crafting_panel.visible = not crafting_panel.visible
+	# The recipe list covers part of the touch movement area.
+	mobile_controls.set_controls_enabled(not crafting_panel.visible and not run_over)
 	crafting_toggle.text = "Close crafting" if crafting_panel.visible else "Crafting"
 	if crafting_panel.visible:
 		_update_inventory()
@@ -317,6 +327,7 @@ func _end_run() -> void:
 	if run_over:
 		return
 	run_over = true
+	mobile_controls.set_controls_enabled(false)
 	player.velocity = Vector2.ZERO
 	player.set_physics_process(false)
 	player.set_process(false)

@@ -4,6 +4,7 @@ signal selection_changed(index: int)
 signal inventory_toggled(expanded: bool)
 signal layout_changed
 
+const MobileMode = preload("res://Scripts/mobile_mode.gd")
 const SLOT_COUNT: int = 6
 const INVENTORY_SLOT_COUNT: int = 18
 const ITEM_ORDER = ["wood", "stone", "fiber", "knife", "axe", "string", "bow", "pickaxe", "hoe", "meat"]
@@ -238,7 +239,7 @@ func _draw_slot(button: Button, item_name: String, index: int) -> void:
 	quantity_label.text = str(count) if count > 0 else ""
 	button.tooltip_text = "Empty" if item_name == "" else "%s: %d" % [item_name.capitalize(), count]
 	if item_name == "meat":
-		button.tooltip_text += " (select and press E to eat)"
+		button.tooltip_text += " (select and tap Eat)" if MobileMode.is_enabled() else " (select and press E to eat)"
 
 
 func _make_label(button: Button, node_name: String, pos: Vector2, label_size: Vector2, font_size: int, alignment: HorizontalAlignment) -> void:

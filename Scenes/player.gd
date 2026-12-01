@@ -5,10 +5,15 @@ signal resource_collected(resource_type: String, amount: int)
 signal enemy_damaged(amount: int, killed: bool)
 
 const SPEED: float = 360.0
+const MobileMode = preload("res://Scripts/mobile_mode.gd")
 const EnemyScript = preload("res://Scripts/enemy.gd")
 const ATTACK_RANGE: float = 68.0
 const AIM_RADIUS: float = 28.0
 const ATTACK_INTERVAL: float = 0.35
+
+var mobile_mode: bool = MobileMode.is_enabled()
+var mobile_move_vector: Vector2 = Vector2.ZERO
+var mobile_facing: Vector2 = Vector2.LEFT
 
 var equipped_item: String = ""
 var attack_cooldown: float = 0.0
@@ -28,6 +33,9 @@ func _physics_process(delta: float) -> void:
 		"move_left", "move_right",
 		"move_up", "move_down"
 	)
+
+	if mobile_mode and mobile_move_vector != Vector2.ZERO:
+		direction = mobile_move_vector
 
 	velocity = direction * SPEED
 	move_and_slide()
@@ -93,6 +101,10 @@ func _process(delta: float) -> void:
 		render_chunks()
 
 	var mouse_direction = get_global_mouse_position() - sprite.global_position
+	if mobile_mode:
+		if mobile_move_vector != Vector2.ZERO:
+			mobile_facing = mobile_move_vector
+		mouse_direction = mobile_facing
 
 	if mouse_direction.length_squared() < 1.0:
 		return
@@ -143,11 +155,36 @@ func render_chunk(chunk: Game_Data.Chunk):
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_alive():
+	# Mobile uses the explicit Interact button so menu/joystick taps never harvest.
+	if mobile_mode or not is_alive():
 		return
 	if event.is_action_pressed("harvest"):
 		if not try_attack_enemy():
 			try_harvest()
+
+
+# A phone has no mouse aim: attack the closest in-range enemy, or gather
+# the closest resource using the same rules as desktop.
+func mobile_interact() -> void:
+	if not is_alive():
+		return
+	var closest_enemy: EnemyScript = null
+	var closest_distance: float = ATTACK_RANGE
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as EnemyScript
+		if enemy == null or enemy.is_queued_for_deletion():
+			continue
+		var distance := global_position.distance_to(enemy.global_position)
+		if distance <= closest_distance:
+			closest_distance = distance
+			closest_enemy = enemy
+	if closest_enemy != null:
+		mobile_facing = closest_enemy.global_position - global_position
+		if attack_cooldown <= 0.0:
+			_hit_enemy(closest_enemy)
+			attack_cooldown = ATTACK_INTERVAL
+		return
+	try_harvest()
 
 
 static func attack_damage_for(item: String) -> int:
@@ -221,6 +258,8 @@ func try_harvest() -> void:
 			closest_resource = body
 
 	if closest_resource != null:
+		if mobile_mode:
+			mobile_facing = closest_resource.global_position - global_position
 		closest_resource.harvest(harvest_hits_for(equipped_item))
 
 

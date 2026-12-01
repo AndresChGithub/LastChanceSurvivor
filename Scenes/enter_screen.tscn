@@ -9,6 +9,8 @@
 [ext_resource type="Script" uid="uid://ccbh0ty4riv50" path="res://Scenes/signup_area.gd" id="7_t71ox"]
 [ext_resource type="Script" path="res://Scripts/grass_floor.gd" id="grass_floor"]
 
+[ext_resource type="PackedScene" path="res://Scenes/MobileControls.tscn" id="8_mobile"]
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_d13se"]
 size = Vector2(1109, 1692)
 
@@ -56,6 +58,13 @@ shape = SubResource("RectangleShape2D_d13se")
 position = Vector2(0, 100)
 scale = Vector2(3, 3)
 texture = ExtResource("5_iad67")
+
+[node name="MobileCanvas" type="CanvasLayer" parent="."]
+
+[node name="MobileControls" parent="MobileCanvas" instance=ExtResource("8_mobile")]
+player_path = NodePath("../../Player")
+keyboard_hint_path = NodePath("../../ArrowKeys")
+show_actions = false
 
 [connection signal="body_entered" from="SignupText/Signup_Area" to="SignupText/Signup_Area" method="_on_body_entered"]
 [connection signal="body_entered" from="LoginText/Login_Area" to="LoginText/Login_Area" method="_on_body_entered"]
