@@ -80,6 +80,7 @@ func _prepare_tables() -> bool:
 			hoe INTEGER NOT NULL DEFAULT 0,
 			health INTEGER NOT NULL DEFAULT 100,
 			hunger INTEGER NOT NULL DEFAULT 100,
+			inventory_layout TEXT NOT NULL DEFAULT '[]',
 			PRIMARY KEY (world_id, player_uid)
 		);
 		""",
@@ -100,7 +101,7 @@ func _prepare_tables() -> bool:
 			push_error(last_error + " " + db.error_message)
 			return false
 
-	return _ensure_crafting_columns() and _ensure_survival_columns()
+	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column()
 
 
 func _ensure_crafting_columns() -> bool:
@@ -139,6 +140,20 @@ func _ensure_survival_columns() -> bool:
 			last_error = "Could not update survival stats."
 			push_error(last_error + " " + db.error_message)
 			return false
+	return true
+
+
+func _ensure_inventory_layout_column() -> bool:
+	if not db.query("PRAGMA table_info(world_players);"):
+		last_error = "Could not inspect inventory layout."
+		return false
+	for row in db.query_result:
+		if str(row["name"]) == "inventory_layout":
+			return true
+	if not db.query("ALTER TABLE world_players ADD COLUMN inventory_layout TEXT NOT NULL DEFAULT '[]';"):
+		last_error = "Could not update inventory layout."
+		push_error(last_error + " " + db.error_message)
+		return false
 	return true
 
 
@@ -358,7 +373,7 @@ func enter_world(world_id: String) -> bool:
 		last_error = "Could not prepare player for world."
 		return false
 
-	var progress_sql = "SELECT score, pos_x, pos_y, wood, stone, fiber, knife, axe, string, bow, pickaxe, hoe, health, hunger FROM world_players WHERE world_id = ? AND player_uid = ?;"
+	var progress_sql = "SELECT score, pos_x, pos_y, wood, stone, fiber, knife, axe, string, bow, pickaxe, hoe, health, hunger, inventory_layout FROM world_players WHERE world_id = ? AND player_uid = ?;"
 	if not db.query_with_bindings(progress_sql, [world_id, get_current_player_uid()]):
 		last_error = "Could not load player progress."
 		return false
@@ -380,6 +395,13 @@ func enter_world(world_id: String) -> bool:
 	current_account.score = int(progress["score"])
 	current_account.survival.health = int(progress["health"])
 	current_account.survival.hunger = int(progress["hunger"])
+	current_account.inventory_layout.clear()
+	var saved_layout: Variant = JSON.parse_string(str(progress["inventory_layout"]))
+	if saved_layout is Array:
+		for item in saved_layout:
+			if current_account.inventory_layout.size() >= 18:
+				break
+			current_account.inventory_layout.append(str(item) if item is String else "")
 	current_account.position = Vector2i(int(progress["pos_x"]), int(progress["pos_y"]))
 	current_account.item_dict["wood"] = int(progress["wood"])
 	current_account.item_dict["stone"] = int(progress["stone"])
@@ -416,7 +438,7 @@ func save_current_account() -> bool:
 	var sql = """
 		UPDATE world_players SET score = ?, pos_x = ?, pos_y = ?,
 			wood = ?, stone = ?, fiber = ?, knife = ?, axe = ?, string = ?,
-			bow = ?, pickaxe = ?, hoe = ?, health = ?, hunger = ? WHERE world_id = ? AND player_uid = ?;
+			bow = ?, pickaxe = ?, hoe = ?, health = ?, hunger = ?, inventory_layout = ? WHERE world_id = ? AND player_uid = ?;
 	"""
 	var values = [
 		current_account.score,
@@ -433,6 +455,7 @@ func save_current_account() -> bool:
 		current_account.item_dict.get("hoe", 0),
 		current_account.survival.health,
 		current_account.survival.hunger,
+		JSON.stringify(current_account.inventory_layout),
 		current_world_id,
 		get_current_player_uid()
 	]

@@ -76,7 +76,87 @@ func test_hotbar_selection_and_empty_slots() -> void:
 	hotbar.select_hotbar_slot(6)
 	hotbar.select_hotbar_slot(-1)
 	check_eq(hotbar.selected_slot, 3, "invalid slots ignored")
+	hotbar.update_inventory({"knife": 1})
 	hotbar.set_slot_item(3, "knife")
 	check_eq(hotbar.get_selected_item(), "knife", "future equipment slot API")
-	hotbar.set_slot_item(3, "")
+	hotbar.update_inventory({"knife": 0})
 	check_eq(hotbar.get_selected_item(), "", "slot cleared")
+
+
+func test_inventory_stacks_and_expansion() -> void:
+	hud = HUD_SCENE.instantiate()
+	tree.root.add_child(hud)
+	var hotbar = hud.get_node("Hotbar")
+	var items = {"wood": 12, "stone": 5, "fiber": 3, "bow": 2}
+	hotbar.update_inventory(items)
+	check_eq(hotbar.slots[0], "wood", "wood in first slot")
+	check_eq(hotbar.slots[1], "stone", "stone in second slot")
+	check_eq(hotbar.slots[2], "fiber", "fiber in third slot")
+	check_eq(hotbar.inventory_slots[0], "bow", "bow in extended inventory")
+	check_eq(hotbar.buttons[0].get_node("Quantity").text, "12", "wood count shown")
+	check_eq(hotbar.inventory_buttons.size(), 12, "twelve extra slots")
+	check(not hotbar.inventory_rows.visible, "inventory starts closed")
+	hotbar.toggle_inventory()
+	check(hotbar.inventory_rows.visible, "inventory opens")
+	hotbar.toggle_inventory()
+	check(not hotbar.inventory_rows.visible, "inventory closes")
+	items["wood"] = 0
+	hotbar.update_inventory(items)
+	check_eq(hotbar.slots[0], "", "empty resource slot cleared")
+	check_eq(hotbar.buttons[0].get_node("Quantity").text, "", "empty count cleared")
+	check_eq(items["stone"], 5, "display does not mutate inventory")
+
+
+func test_inventory_moves_swaps_and_preserves_quantities() -> void:
+	hud = HUD_SCENE.instantiate()
+	tree.root.add_child(hud)
+	var hotbar = hud.get_node("Hotbar")
+	var items = {"wood": 10, "stone": 5, "knife": 1}
+	hotbar.update_inventory(items)
+	check(hotbar.move_item(0, 17), "move wood into top row")
+	check_eq(hotbar.get_slot_item(0), "", "old slot empty")
+	check_eq(hotbar.get_slot_item(17), "wood", "new slot holds wood")
+	check(hotbar.move_item(17, 1), "swap with stone")
+	check_eq(hotbar.get_slot_item(1), "wood", "wood swapped")
+	check_eq(hotbar.get_slot_item(17), "stone", "stone swapped")
+	check_eq(hotbar.inventory_buttons[11].get_node("Quantity").text, "5", "stack count follows item")
+	check(not hotbar.move_item(0, 2), "cannot move empty slot")
+	check(not hotbar.move_item(1, 18), "cannot move out of bounds")
+	items["wood"] = 12
+	items["axe"] = 1
+	hotbar.update_inventory(items)
+	check_eq(hotbar.get_slot_item(1), "wood", "harvesting preserves placement")
+	check_eq(hotbar.get_slot_item(17), "stone", "crafting preserves placement")
+	check_eq(hotbar.buttons[1].get_node("Quantity").text, "12", "count refreshed")
+	check_eq(items["stone"], 5, "move does not alter inventory")
+	items["wood"] = 0
+	hotbar.update_inventory(items)
+	check_eq(hotbar.get_slot_item(1), "", "spent stack disappears")
+
+
+func test_drag_payload_and_restore_layout() -> void:
+	hud = HUD_SCENE.instantiate()
+	tree.root.add_child(hud)
+	var hotbar = hud.get_node("Hotbar")
+	hotbar.restore_layout(["knife", "knife", "unknown", "wood"])
+	hotbar.update_inventory({"knife": 2, "wood": 4, "fiber": 1})
+	check_eq(hotbar.get_slot_item(0), "knife", "restored knife")
+	check_eq(hotbar.get_slot_item(1), "", "duplicate ignored")
+	check_eq(hotbar.get_slot_item(3), "wood", "restored wood")
+	var data = {"hotbar": hotbar, "slot": 0, "item": "knife"}
+	check(hotbar._can_drop(Vector2.ZERO, data, 6), "valid drag")
+	check(not hotbar._can_drop(Vector2.ZERO, {"slot": 0}, 6), "foreign drag rejected")
+	hotbar._drop_item(Vector2.ZERO, data, 6)
+	check_eq(hotbar.get_slot_item(6), "knife", "drop moved stack")
+	check(not hotbar._can_drop(Vector2.ZERO, data, 7), "stale drag rejected")
+
+
+func test_new_items_do_not_replace_moved_stacks() -> void:
+	hud = HUD_SCENE.instantiate()
+	tree.root.add_child(hud)
+	var hotbar = hud.get_node("Hotbar")
+	hotbar.update_inventory({"wood": 4})
+	check(hotbar.move_item(0, 1), "move wood into stone's usual slot")
+	hotbar.update_inventory({"wood": 4, "stone": 2})
+	check_eq(hotbar.get_slot_item(1), "wood", "wood remains in chosen slot")
+	check_eq(hotbar.get_slot_item(0), "stone", "new stack uses free slot")

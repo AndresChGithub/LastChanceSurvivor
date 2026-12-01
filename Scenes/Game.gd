@@ -11,9 +11,6 @@ enum MenuItem { ACCOUNT, SAVE, SAVE_AND_EXIT, ADD_TEST_WOOD }
 @onready var status_label: Label = $CanvasLayer/HUD/StatusLabel
 @onready var status_timer: Timer = $CanvasLayer/HUD/StatusTimer
 @onready var menu_button: MenuButton = $CanvasLayer/HUD/MenuButton
-@onready var wood_label: Label = $CanvasLayer/HUD/ResourceBar/HBoxContainer/WoodLabel
-@onready var stone_label: Label = $CanvasLayer/HUD/ResourceBar/HBoxContainer/StoneLabel
-@onready var fiber_label: Label = $CanvasLayer/HUD/ResourceBar/HBoxContainer/FiberLabel
 
 @onready var crafting_toggle: Button = $CanvasLayer/HUD/CraftingToggle
 @onready var crafting_panel: PanelContainer = $CanvasLayer/HUD/CraftingPanel
@@ -54,6 +51,10 @@ func _ready() -> void:
 	if account != null:
 		player.survival = account.survival
 	survival_hud.bind_stats(player.survival)
+	survival_hud.hotbar.inventory_toggled.connect(_on_inventory_toggled)
+	if account != null:
+		survival_hud.hotbar.restore_layout(account.inventory_layout)
+	survival_hud.hotbar.layout_changed.connect(_on_inventory_layout_changed)
 
 	_build_menu(account)
 	crafting_toggle.pressed.connect(_toggle_crafting)
@@ -64,7 +65,7 @@ func _ready() -> void:
 	if account != null and account.position != Vector2i.ZERO:
 		player.position = Vector2(account.position)
 
-	_update_resource_labels()
+	_update_inventory()
 
 
 func _build_menu(account: Game_Data.User_Account) -> void:
@@ -99,7 +100,7 @@ func _on_menu_item_pressed(id: int) -> void:
 			_on_add_wood_pressed()
 
 
-# Shows a short message above the resource bar, then hides it.
+# Shows a short message above the inventory, then hides it.
 func _show_status(message: String) -> void:
 	status_label.text = message
 	status_label.show()
@@ -112,7 +113,7 @@ func _on_add_wood_pressed() -> void:
 	else:
 		DatabaseManager.current_account.item_dict["wood"] += 10
 
-	_update_resource_labels()
+	_update_inventory()
 
 
 func _on_resource_collected(resource_type: String, amount: int) -> void:
@@ -125,14 +126,14 @@ func _on_resource_collected(resource_type: String, amount: int) -> void:
 	else:
 		DatabaseManager.current_account.item_dict[resource_type] += amount
 
-	_update_resource_labels()
+	_update_inventory()
 
 
 func _toggle_crafting() -> void:
 	crafting_panel.visible = not crafting_panel.visible
-	crafting_toggle.text = "Close crafting" if crafting_panel.visible else "Crafting / Inventory"
+	crafting_toggle.text = "Close crafting" if crafting_panel.visible else "Crafting"
 	if crafting_panel.visible:
-		_update_resource_labels()
+		_update_inventory()
 
 
 func _on_craft_pressed(item_name: String) -> void:
@@ -145,7 +146,7 @@ func _on_craft_pressed(item_name: String) -> void:
 		return
 
 	_show_status("Crafted 1 " + item_name)
-	_update_resource_labels()
+	_update_inventory()
 
 
 func _on_save_pressed() -> void:
@@ -188,15 +189,13 @@ func _on_save_and_exit_pressed() -> void:
 	get_tree().change_scene_to_file("res://Scenes/MainMenu.tscn")
 
 
-func _update_resource_labels() -> void:
+func _update_inventory() -> void:
 	var resources := guest_resources
 
 	if DatabaseManager.current_account != null:
 		resources = DatabaseManager.current_account.item_dict
 
-	wood_label.text = "Wood: %d" % resources["wood"]
-	stone_label.text = "Stone: %d" % resources["stone"]
-	fiber_label.text = "Fiber: %d" % resources["fiber"]
+	survival_hud.hotbar.update_inventory(resources)
 
 	for item in crafting.recipe_book:
 		var button := crafting_buttons.get_node(item.name.capitalize()) as Button
@@ -204,3 +203,13 @@ func _update_resource_labels() -> void:
 		for ingredient in item.recipe:
 			costs.append("%d %s" % [item.recipe[ingredient], ingredient])
 		button.text = "%s (%d owned)\n%s" % [item.name.capitalize(), resources.get(item.name, 0), ", ".join(costs)]
+
+
+func _on_inventory_toggled(expanded: bool) -> void:
+	status_label.offset_top = -126.0 if expanded else -54.0
+	status_label.offset_bottom = -114.0 if expanded else -42.0
+
+
+func _on_inventory_layout_changed() -> void:
+	if DatabaseManager.current_account != null:
+		DatabaseManager.current_account.inventory_layout = survival_hud.hotbar.get_layout()

@@ -11,7 +11,7 @@ const WORLD_PLAYER_COLUMNS = [
 	"world_id", "player_uid", "level", "coins", "score",
 	"pos_x", "pos_y", "wood", "stone", "fiber",
 	"knife", "axe", "string", "bow", "pickaxe", "hoe",
-	"health", "hunger",
+	"health", "hunger", "inventory_layout",
 ]
 
 var tree: SceneTree
@@ -435,3 +435,39 @@ func test_survival_migration_preserves_existing_inventory() -> void:
 	check_eq(manager.current_account.item_dict["knife"], 3, "crafted knife preserved")
 	check_eq(manager.current_account.survival.health, 100, "migrated health starts full")
 	check_eq(manager.current_account.survival.hunger, 100, "migrated hunger starts full")
+
+
+func test_inventory_layout_persists_per_world() -> void:
+	manager = _open_manager()
+	check(_register_and_login("slot_mover"), "register and login")
+	var world_a: String = manager.create_world("A", 1)
+	var world_b: String = manager.create_world("B", 2)
+	check(manager.enter_world(world_a), "enter A")
+	manager.current_account.item_dict["wood"] = 9
+	manager.current_account.inventory_layout.resize(18)
+	manager.current_account.inventory_layout[17] = "wood"
+	check(manager.save_current_account(), "save layout")
+	check(manager.enter_world(world_b), "enter B")
+	check_eq(manager.current_account.inventory_layout.size(), 0, "B has no saved layout")
+	_reopen_manager()
+	check(manager.login_account("slot_mover", PASSWORD), "log back in")
+	check(manager.enter_world(world_a), "return to A")
+	check_eq(manager.current_account.inventory_layout.size(), 18, "layout length")
+	check_eq(manager.current_account.inventory_layout[17], "wood", "moved wood persisted")
+	check_eq(manager.current_account.item_dict["wood"], 9, "quantity persisted")
+
+
+func test_inventory_layout_migration() -> void:
+	manager = _open_manager()
+	check(_register_and_login("old_layout"), "register and login")
+	var world_id: String = manager.create_world("Old world", 99)
+	check(manager.enter_world(world_id), "enter old world")
+	manager.current_account.item_dict["knife"] = 3
+	check(manager.save_current_account(), "save old inventory")
+	check(manager.db.query("ALTER TABLE world_players DROP COLUMN inventory_layout;"), "simulate old schema")
+	_reopen_manager()
+	check(manager.database_ready, "layout migration succeeded")
+	check(manager.login_account("old_layout", PASSWORD), "existing account works")
+	check(manager.enter_world(world_id), "existing world loads")
+	check_eq(manager.current_account.inventory_layout.size(), 0, "old layout defaults empty")
+	check_eq(manager.current_account.item_dict["knife"], 3, "old inventory preserved")
