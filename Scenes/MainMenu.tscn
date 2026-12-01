@@ -67,44 +67,52 @@ layout_mode = 2
 mouse_filter = 2
 
 [node name="PlayButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=464662634]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 16
 text = "Singleplayer"
 
 [node name="JoinMultiplayerButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=1730199941]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Join Multiplayer"
 
 [node name="ProfileButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=2146288194]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Player Profile"
 
+[node name="AdminButton" type="Button" parent="Center/Panel/Margin/Menu"]
+visible = false
+custom_minimum_size = Vector2(0, 27)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.968627, 0.784314, 0.486275, 1)
+theme_override_font_sizes/font_size = 16
+text = "Administration"
+
 [node name="SettingsButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=2096114899]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Settings"
 
 [node name="LogOutButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=374346582]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Log Out"
 
 [node name="QuitButton" type="Button" parent="Center/Panel/Margin/Menu" unique_id=450050918]
-custom_minimum_size = Vector2(0, 30)
+custom_minimum_size = Vector2(0, 27)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Quit"
 
 [node name="StatusLabel" type="Label" parent="Center/Panel/Margin/Menu" unique_id=2134064154]
-custom_minimum_size = Vector2(0, 25)
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.968627, 0.784314, 0.486275, 1)
 theme_override_font_sizes/font_size = 12
@@ -118,3 +126,4 @@ metadata/_edit_lock_ = true
 [connection signal="pressed" from="Center/Panel/Margin/Menu/SettingsButton" to="." method="_on_settings_pressed"]
 [connection signal="pressed" from="Center/Panel/Margin/Menu/LogOutButton" to="." method="_on_log_out_pressed"]
 [connection signal="pressed" from="Center/Panel/Margin/Menu/QuitButton" to="." method="_on_quit_pressed"]
+[connection signal="pressed" from="Center/Panel/Margin/Menu/AdminButton" to="." method="_on_admin_pressed"]

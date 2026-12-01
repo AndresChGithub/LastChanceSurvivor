@@ -47,7 +47,8 @@ func _prepare_tables() -> bool:
 			player_uid TEXT NOT NULL UNIQUE,
 			username TEXT NOT NULL UNIQUE,
 			password_hash TEXT NOT NULL,
-			password_salt TEXT NOT NULL
+			password_salt TEXT NOT NULL,
+			role TEXT NOT NULL DEFAULT 'player' CHECK(role IN ('player', 'admin'))
 		);
 		""",
 		"""
@@ -113,7 +114,7 @@ func _prepare_tables() -> bool:
 			push_error(last_error + " " + db.error_message)
 			return false
 
-	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column() and _ensure_run_columns() and _ensure_profile_columns()
+	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column() and _ensure_run_columns() and _ensure_profile_columns() and _ensure_role_column()
 
 
 func _ensure_crafting_columns() -> bool:
@@ -205,6 +206,19 @@ func _ensure_profile_columns() -> bool:
 	return true
 
 
+func _ensure_role_column() -> bool:
+	if not db.query("PRAGMA table_info(players);"):
+		last_error = "Could not inspect account roles."
+		return false
+	for row in db.query_result:
+		if str(row["name"]) == "role":
+			return true
+	if not db.query("ALTER TABLE players ADD COLUMN role TEXT NOT NULL DEFAULT 'player' CHECK(role IN ('player', 'admin'));"):
+		last_error = "Could not add account roles."
+		return false
+	return true
+
+
 # Profile totals are scoped to the signed-in account. Include the playable
 # testing world in lifetime statistics but not in the count of created worlds.
 func get_current_profile() -> Dictionary:
@@ -212,6 +226,11 @@ func get_current_profile() -> Dictionary:
 	if not database_ready or not is_signed_in():
 		last_error = "Sign in to view your profile."
 		return {}
+	return _profile_for(current_player)
+
+
+func _profile_for(account: Dictionary) -> Dictionary:
+	var uid: String = str(account["player_uid"])
 	var sql = """
 		SELECT COALESCE(SUM(death_count), 0) AS deaths,
 			COALESCE(SUM(items_gathered), 0) AS items_gathered,
@@ -224,17 +243,17 @@ func get_current_profile() -> Dictionary:
 			COALESCE(MAX(longest_run_seconds), 0) AS longest_run_seconds
 		FROM world_players WHERE player_uid = ?;
 	"""
-	if not db.query_with_bindings(sql, [get_current_player_uid()]):
+	if not db.query_with_bindings(sql, [uid]):
 		last_error = "Could not load profile statistics."
 		return {}
 	var profile: Dictionary = db.query_result[0].duplicate(true)
 	var world_sql = "SELECT COUNT(*) AS worlds_created FROM worlds WHERE owner_uid = ? AND is_development = 0;"
-	if not db.query_with_bindings(world_sql, [get_current_player_uid()]):
+	if not db.query_with_bindings(world_sql, [uid]):
 		last_error = "Could not load the world count."
 		return {}
 	profile["worlds_created"] = int(db.query_result[0]["worlds_created"])
-	profile["username"] = current_player["username"]
-	profile["account_id"] = current_player["id"]
+	profile["username"] = account["username"]
+	profile["account_id"] = account["id"]
 	return profile
 
 
@@ -325,7 +344,7 @@ func login_account(username: String, password: String) -> bool:
 func get_player(username: String) -> Dictionary:
 	if not database_ready:
 		return {}
-	var sql = "SELECT id, player_uid, username FROM players WHERE username = ?;"
+	var sql = "SELECT id, player_uid, username, role FROM players WHERE username = ?;"
 	if not db.query_with_bindings(sql, [username.strip_edges()]):
 		push_error("Player lookup failed: " + db.error_message)
 		return {}
@@ -337,7 +356,7 @@ func get_player(username: String) -> Dictionary:
 func get_player_by_uid(player_uid: String) -> Dictionary:
 	if not database_ready or player_uid.is_empty():
 		return {}
-	var sql = "SELECT id, player_uid, username FROM players WHERE player_uid = ?;"
+	var sql = "SELECT id, player_uid, username, role FROM players WHERE player_uid = ?;"
 	if not db.query_with_bindings(sql, [player_uid]):
 		push_error("Player UID lookup failed: " + db.error_message)
 		return {}
@@ -632,3 +651,126 @@ func _hash_password(password: String, salt: String) -> String:
 func _exit_tree() -> void:
 	if db != null and database_ready:
 		db.close_db()
+
+
+# Local role checks are enforced here, not just in the menu. Re-read the
+# role from SQLite so a stale session cannot retain a revoked permission.
+func is_admin() -> bool:
+	if not database_ready or not is_signed_in():
+		return false
+	var account := get_player_by_uid(get_current_player_uid())
+	return str(account.get("role", "player")) == "admin"
+
+
+func _require_admin() -> bool:
+	last_error = ""
+	if not is_admin():
+		last_error = "Administrator access required."
+		return false
+	return true
+
+
+func admin_list_accounts() -> Array[Dictionary]:
+	var accounts: Array[Dictionary] = []
+	if not _require_admin():
+		return accounts
+	if not db.query("SELECT id, player_uid, username, role FROM players ORDER BY username COLLATE NOCASE, id;"):
+		last_error = "Could not list accounts."
+		return accounts
+	for row in db.query_result:
+		accounts.append(row.duplicate(true))
+	return accounts
+
+
+func admin_get_profile(uid: String) -> Dictionary:
+	if not _require_admin():
+		return {}
+	var account := get_player_by_uid(uid)
+	if account.is_empty():
+		last_error = "Account not found."
+		return {}
+	var profile := _profile_for(account)
+	if not profile.is_empty():
+		profile["role"] = account["role"]
+	return profile
+
+
+func admin_list_worlds(uid: String) -> Array[Dictionary]:
+	var worlds: Array[Dictionary] = []
+	if not _require_admin():
+		return worlds
+	var sql = """
+		SELECT w.world_id, w.world_name, w.seed, w.is_development,
+			p.player_uid IS NOT NULL AS has_save, p.wood, p.stone, p.fiber,
+			p.meat, p.death_count, p.run_ended, p.health
+		FROM worlds w LEFT JOIN world_players p
+			ON p.world_id = w.world_id AND p.player_uid = w.owner_uid
+		WHERE w.owner_uid = ? ORDER BY w.is_development, w.created_at DESC;
+	"""
+	if not db.query_with_bindings(sql, [uid]):
+		last_error = "Could not load worlds."
+		return worlds
+	for row in db.query_result:
+		worlds.append(row.duplicate(true))
+	return worlds
+
+
+func admin_rename_account(uid: String, new_username: String) -> bool:
+	if not _require_admin():
+		return false
+	new_username = new_username.strip_edges()
+	if new_username.is_empty():
+		last_error = "Enter a username."
+		return false
+	var account := get_player_by_uid(uid)
+	if account.is_empty():
+		last_error = "Account not found."
+		return false
+	if new_username == str(account["username"]):
+		return true
+	var sql = "UPDATE OR IGNORE players SET username = ? WHERE player_uid = ?;"
+	if not db.query_with_bindings(sql, [new_username, uid]):
+		last_error = "Could not rename account."
+		return false
+	if not db.query("SELECT changes() AS updated;"):
+		last_error = "Could not verify username change."
+		return false
+	if int(db.query_result[0]["updated"]) != 1:
+		last_error = "That username is already taken."
+		return false
+	if uid == get_current_player_uid():
+		current_player["username"] = new_username
+		current_account.username = new_username
+	return true
+
+
+func admin_set_resources(uid: String, world_id: String, wood: int, stone: int, fiber: int, meat: int) -> bool:
+	if not _require_admin():
+		return false
+	for amount in [wood, stone, fiber, meat]:
+		if amount < 0 or amount > 999999:
+			last_error = "Resource amounts must be between 0 and 999999."
+			return false
+	# Only edit existing living saves belonging to this account. A dead run
+	# must stay empty, and an unvisited world should initialize normally.
+	var sql = """
+		UPDATE world_players SET wood = ?, stone = ?, fiber = ?, meat = ?
+		WHERE world_id = ? AND player_uid = ? AND run_ended = 0 AND health > 0
+		AND EXISTS (SELECT 1 FROM worlds WHERE world_id = ? AND owner_uid = ?);
+	"""
+	if not db.query_with_bindings(sql, [wood, stone, fiber, meat, world_id, uid, world_id, uid]):
+		last_error = "Could not update resources."
+		return false
+	if not db.query("SELECT changes() AS updated;"):
+		last_error = "Could not verify resource update."
+		return false
+	if int(db.query_result[0]["updated"]) != 1:
+		last_error = "Select an existing, living save owned by this player."
+		return false
+	# Prevent the active session from overwriting its own administrative edit.
+	if uid == get_current_player_uid() and world_id == current_world_id:
+		current_account.item_dict["wood"] = wood
+		current_account.item_dict["stone"] = stone
+		current_account.item_dict["fiber"] = fiber
+		current_account.item_dict["meat"] = meat
+	return true

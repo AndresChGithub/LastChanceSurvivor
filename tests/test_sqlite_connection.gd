@@ -6,7 +6,7 @@ extends "res://tests/test_case.gd"
 const MANAGER_SCRIPT = "res://Scripts/DatabaseManager.gd"
 const PASSWORD = "Password1"
 const EXPECTED_TABLES = ["players", "worlds", "world_players", "world_terrain_changes"]
-const PLAYER_COLUMNS = ["id", "player_uid", "username", "password_hash", "password_salt"]
+const PLAYER_COLUMNS = ["id", "player_uid", "username", "password_hash", "password_salt", "role"]
 const WORLD_PLAYER_COLUMNS = [
 	"world_id", "player_uid", "level", "coins", "score",
 	"pos_x", "pos_y", "wood", "stone", "fiber",
@@ -619,3 +619,108 @@ func test_profile_columns_migrate_old_world() -> void:
 	check_eq(int(profile.get("deaths", -1)), 4, "old deaths preserved")
 	check_eq(int(profile.get("items_gathered", -1)), 0, "new stat begins at zero")
 	check_eq(float(profile.get("survival_seconds", -1)), 0.0, "new time begins at zero")
+
+
+# Provision the admin directly in the disposable database, like the local tool.
+func _promote_test_admin(username: String) -> void:
+	check(manager.db.query_with_bindings("UPDATE players SET role = 'admin' WHERE username = ?;", [username]), "provision test admin")
+
+
+func test_admin_role_migration_preserves_account_and_progress() -> void:
+	manager = _open_manager()
+	check(_register_and_login("old_player"), "register old player")
+	var world: String = manager.create_world("Old world", 9)
+	check(manager.enter_world(world), "enter world")
+	manager.current_account.item_dict["wood"] = 11
+	check(manager.save_current_account(), "save world")
+	check(manager.db.query("ALTER TABLE players DROP COLUMN role;"), "simulate old schema")
+	_reopen_manager()
+	check(manager.database_ready, "role migration succeeded")
+	check(manager.login_account("old_player", PASSWORD), "old credentials work")
+	check_eq(manager.current_player.get("role"), "player", "existing account defaults to player")
+	check(manager.enter_world(world), "load existing world")
+	check_eq(manager.current_account.item_dict["wood"], 11, "existing resources retained")
+
+
+func test_admin_methods_deny_regular_and_signed_out_accounts() -> void:
+	manager = _open_manager()
+	check(_register_and_login("regular"), "register and login")
+	var uid: String = manager.get_current_player_uid()
+	var world: String = manager.current_world_id
+	check(not manager.is_admin(), "regular account cannot administer")
+	check(manager.admin_list_accounts().is_empty(), "cannot list accounts")
+	check(manager.admin_get_profile(uid).is_empty(), "cannot use admin profile query")
+	check(manager.admin_list_worlds(uid).is_empty(), "cannot use admin world query")
+	check(not manager.admin_rename_account(uid, "new_name"), "cannot use admin rename")
+	check(not manager.admin_set_resources(uid, world, 10, 20, 30, 40), "cannot edit resources")
+	manager.current_player["role"] = "admin"
+	check(not manager.is_admin(), "changing cached role does not grant access")
+	manager.sign_out()
+	check(manager.admin_list_accounts().is_empty(), "signed-out user cannot list accounts")
+	check(not manager.admin_set_resources(uid, world, 1, 2, 3, 4), "signed-out user cannot edit resources")
+
+
+func test_admin_can_read_and_edit_only_selected_saved_world() -> void:
+	manager = _open_manager()
+	check(_register_and_login("survivor"), "register survivor")
+	var uid: String = manager.get_current_player_uid()
+	var a: String = manager.create_world("A", 1)
+	var b: String = manager.create_world("B", 2)
+	var unvisited: String = manager.create_world("Unvisited", 3)
+	check(manager.enter_world(a), "enter A")
+	manager.current_account.item_dict["wood"] = 7
+	manager.current_account.items_gathered = 7
+	check(manager.enter_world(b), "enter B and save A")
+	manager.current_account.item_dict["wood"] = 9
+	check(manager.save_current_account(), "save B")
+	manager.sign_out()
+	check(_register_and_login("administrator"), "register administrator")
+	_promote_test_admin("administrator")
+	check(manager.login_account("administrator", PASSWORD), "admin login")
+	check(manager.is_admin(), "admin role is recognized")
+	var accounts: Array = manager.admin_list_accounts()
+	check_eq(accounts.size(), 2, "admin sees both accounts")
+	for account in accounts:
+		check(not account.has("password_hash") and not account.has("password_salt"), "no credential data exposed")
+	var profile: Dictionary = manager.admin_get_profile(uid)
+	check_eq(int(profile.get("items_gathered", -1)), 7, "admin sees survivor totals")
+	check_eq(int(profile.get("worlds_created", -1)), 3, "created world count")
+	check_eq(manager.admin_list_worlds(uid).size(), 4, "includes unvisited and test worlds")
+	check(not manager.admin_set_resources(uid, unvisited, 1, 2, 3, 4), "cannot edit unvisited world")
+	check(not manager.admin_set_resources(uid, a, -1, 0, 0, 0), "negative resource rejected")
+	check(not manager.admin_set_resources(uid, manager.current_world_id, 1, 2, 3, 4), "mismatched owner rejected")
+	check(not manager.admin_rename_account(uid, "administrator"), "duplicate username rejected")
+	check(manager.admin_rename_account(uid, "renamed"), "admin renames survivor")
+	check(manager.admin_set_resources(uid, a, 21, 22, 23, 24), "admin edits A")
+	_reopen_manager()
+	check(manager.login_account("renamed", PASSWORD), "renamed account still logs in")
+	check(manager.enter_world(a), "load edited world")
+	check_eq(manager.current_account.item_dict["wood"], 21, "edited wood persisted")
+	check_eq(manager.current_account.item_dict["stone"], 22, "edited stone persisted")
+	check_eq(manager.current_account.item_dict["fiber"], 23, "edited fiber persisted")
+	check_eq(manager.current_account.item_dict["meat"], 24, "edited meat persisted")
+	check_eq(manager.current_account.items_gathered, 7, "lifetime stats not inflated")
+	check(manager.enter_world(b), "load unrelated world")
+	check_eq(manager.current_account.item_dict["wood"], 9, "B unchanged")
+
+
+func test_admin_edit_own_session_and_revocation() -> void:
+	manager = _open_manager()
+	check(_register_and_login("owner"), "register owner")
+	_promote_test_admin("owner")
+	check(manager.login_account("owner", PASSWORD), "admin logs in")
+	var uid: String = manager.get_current_player_uid()
+	var world: String = manager.current_world_id
+	check(manager.admin_set_resources(uid, world, 5, 6, 7, 8), "edit active own world")
+	check_eq(manager.current_account.item_dict["wood"], 5, "active session updated")
+	check(manager.admin_rename_account(uid, "new_owner"), "rename self")
+	check_eq(manager.current_account.username, "new_owner", "active username updated")
+	check(manager.save_current_account(), "save active session")
+	check(manager.reload_current_account(), "reload active save")
+	check_eq(manager.current_account.item_dict["meat"], 8, "own save not overwritten")
+	manager.current_account.end_run()
+	check(manager.save_current_account(), "save dead run")
+	check(not manager.admin_set_resources(uid, world, 1, 2, 3, 4), "cannot refill dead run")
+	check(manager.db.query_with_bindings("UPDATE players SET role = 'player' WHERE player_uid = ?;", [uid]), "revoke role")
+	check(not manager.is_admin(), "permission revoked without re-login")
+	check(manager.admin_list_accounts().is_empty(), "revoked role cannot read accounts")

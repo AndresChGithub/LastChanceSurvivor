@@ -5,6 +5,7 @@ const WELCOME_SCENE: String = "res://Scenes/enter_screen.tscn"
 const WORLD_SELECT_SCENE: String = "res://Scenes/WorldSelect.tscn"
 
 @onready var account_label: Label = $Center/Panel/Margin/Menu/AccountLabel
+@onready var admin_button: Button = $Center/Panel/Margin/Menu/AdminButton
 @onready var status_label: Label = $Center/Panel/Margin/Menu/StatusLabel
 
 
@@ -16,6 +17,7 @@ func _ready() -> void:
 
 	account_label.text = "Signed in as " + str(DatabaseManager.current_player.get("username", "Unknown"))
 	status_label.text = ""
+	admin_button.visible = DatabaseManager.is_admin()
 
 
 func _on_play_pressed() -> void:
@@ -50,3 +52,13 @@ func _on_quit_pressed() -> void:
 			status_label.text = "Could not save: " + DatabaseManager.last_error
 			return
 	get_tree().quit()
+
+
+func _on_admin_pressed() -> void:
+	if not DatabaseManager.is_admin():
+		status_label.text = "Administrator access required."
+		return
+	if not DatabaseManager.save_current_account():
+		status_label.text = "Could not save: " + DatabaseManager.last_error
+		return
+	get_tree().change_scene_to_file("res://Scenes/AdminPanel.tscn")
