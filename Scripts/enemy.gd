@@ -10,6 +10,7 @@ enum State { IDLE, CHASE, ATTACK, DEAD }
 @export var attack_interval: float = 1.5
 
 var health: int = 30
+# The spawner assigns the player as the target.
 var target: Node2D
 var state: State = State.IDLE
 var attack_cooldown: float = 0.0
@@ -32,7 +33,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-# Keep the decisions separate from physics so combat logic can be tested.
+# Choose a state based on the distance to the player.
 func update_behavior(delta: float) -> void:
 	velocity = Vector2.ZERO
 	if state == State.DEAD:
@@ -67,6 +68,7 @@ func try_attack() -> bool:
 	return true
 
 
+# Return true only on a killing hit so the caller can award loot once.
 func take_damage(amount: int) -> bool:
 	if state == State.DEAD or amount <= 0:
 		return false
@@ -82,8 +84,7 @@ func take_damage(amount: int) -> bool:
 	return false
 
 
-# Temporary pixel-art slime, drawn without an external asset.
-# This can be replaced with a sprite later without changing the AI.
+# Draw the slime and its health bar without needing a sprite asset.
 func _draw() -> void:
 	var outline := Color("#342039")
 	var body := Color("#a74a76") if hit_flash <= 0.0 else Color("#f4bdc8")
@@ -94,6 +95,6 @@ func _draw() -> void:
 	draw_rect(Rect2(-6, -8, 10, 3), Color("#d982a2"))
 	draw_rect(Rect2(-6, -3, 3, 4), outline)
 	draw_rect(Rect2(3, -3, 3, 4), outline)
-	# A small bar makes successful hits visible.
+	# Scale the health bar to the remaining HP.
 	draw_rect(Rect2(-15, -21, 30, 5), Color("#242424"))
 	draw_rect(Rect2(-14, -20, 28 * float(health) / maxf(1.0, max_health), 3), Color("#dc5555"))

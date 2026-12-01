@@ -6,6 +6,7 @@ signal eat_requested
 const MobileMode = preload("res://Scripts/mobile_mode.gd")
 const STICK_RADIUS: float = 40.0
 const DEAD_ZONE: float = 0.16
+# Touch indexes are nonnegative; reserve negative IDs for mouse and idle states.
 const NO_POINTER: int = -2
 const MOUSE_POINTER: int = -1
 
@@ -47,8 +48,8 @@ func set_controls_enabled(enabled: bool) -> void:
 		_release_stick()
 
 
-# Raw screen touches allow a second finger to attack/eat while moving.
-# Normal menus still use Godot's touch-to-mouse emulation.
+# Track the joystick finger separately so another finger can interact or eat.
+# Other UI elements can still receive emulated mouse input.
 func _input(event: InputEvent) -> void:
 	if not mobile_enabled or not controls_enabled:
 		return
@@ -63,7 +64,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == pointer_id:
 		_update_stick(_local_point(event.position))
 		get_viewport().set_input_as_handled()
-	# Single-pointer desktop preview. Actual Android uses the touch path above.
+	# Mouse input is only for testing the mobile layout on desktop.
 	elif using_mouse_preview and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			if _press_at(_local_point(event.position), MOUSE_POINTER):
@@ -76,6 +77,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# Convert screen input to the same coordinates used to draw the controls.
 func _local_point(point: Vector2) -> Vector2:
 	return get_global_transform_with_canvas().affine_inverse() * point
 
@@ -101,6 +103,7 @@ func _update_stick(point: Vector2) -> void:
 	queue_redraw()
 
 
+# Ignore small joystick movements and keep the movement strength at most 1.
 static func movement_for_offset(offset: Vector2) -> Vector2:
 	var direction := (offset / STICK_RADIUS).limit_length()
 	if direction.length() < DEAD_ZONE:
@@ -116,6 +119,7 @@ func _release_stick() -> void:
 	queue_redraw()
 
 
+# Stop moving if the app loses focus before receiving a release event.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_release_stick()

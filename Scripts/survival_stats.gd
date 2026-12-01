@@ -14,6 +14,7 @@ var hunger_elapsed: float = 0.0
 var starvation_elapsed: float = 0.0
 var heal_elapsed: float = 0.0
 
+# Clamp both stats and notify the HUD when either value changes.
 var health: int = MAX_HEALTH:
 	set(value):
 		var next_value := clampi(value, 0, MAX_HEALTH)
@@ -58,6 +59,7 @@ func advance_time(delta: float) -> void:
 	while delta > 0.0 and health > 0:
 		var step := minf(delta, 1.0)
 		delta -= step
+		# Starvation and regeneration have separate timers from hunger decay.
 		if hunger == 0:
 			starvation_elapsed += step
 			if starvation_elapsed >= STARVATION_INTERVAL:
@@ -80,6 +82,7 @@ func advance_time(delta: float) -> void:
 			reduce_hunger(1)
 
 
+# Do not consume food if the player is dead or already full.
 func eat_meat(inventory: Dictionary) -> bool:
 	if health <= 0 or hunger >= MAX_HUNGER or inventory.get("meat", 0) <= 0:
 		return false

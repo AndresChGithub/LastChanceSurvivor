@@ -32,10 +32,12 @@ func _refresh_worlds(preferred_id: String = "") -> void:
 	for world in DatabaseManager.get_owned_worlds():
 		_worlds.append(world.duplicate(true))
 
+	# Rebuild the list after loading or creating a world.
 	for child in world_entries.get_children():
 		world_entries.remove_child(child)
 		child.queue_free()
 
+	# Only one world button can be selected at a time.
 	var group := ButtonGroup.new()
 	for world in _worlds:
 		var world_id: String = str(world["world_id"])
@@ -64,6 +66,7 @@ func _refresh_worlds(preferred_id: String = "") -> void:
 		_update_selection_details()
 		return
 
+	# Keep the previous selection if that world is still available.
 	var next_id: String = preferred_id
 	var found: bool = false
 	for world in _worlds:
@@ -114,6 +117,7 @@ func _on_create_world_pressed() -> void:
 		return
 
 	var world_seed: int
+	# An empty seed generates a random world seed.
 	var seed_text: String = seed_input.text.strip_edges()
 	if seed_text.is_empty():
 		world_seed = randi_range(1, 2147483647)
@@ -138,6 +142,7 @@ func _on_enter_pressed() -> void:
 	if _selected_world_id.is_empty():
 		status_label.text = "Choose a world first."
 		return
+	# Load the world and player state before entering the gameplay scene.
 	if not DatabaseManager.enter_world(_selected_world_id):
 		status_label.text = "Could not open world: " + DatabaseManager.last_error
 		return

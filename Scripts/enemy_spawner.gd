@@ -43,6 +43,7 @@ func _physics_process(delta: float) -> void:
 	if not player.call("is_alive"):
 		return
 
+	# Shorten the spawn delay as the current run gets harder.
 	run_seconds += delta
 	time_until_spawn = minf(time_until_spawn, current_spawn_interval()) - delta
 	if time_until_spawn <= 0.0:
@@ -52,6 +53,7 @@ func _physics_process(delta: float) -> void:
 			time_until_spawn = 1.0
 
 
+# Each completed difficulty interval increases the spawn rate and population cap.
 func difficulty_stage() -> int:
 	return floori(run_seconds / maxf(difficulty_step_seconds, 1.0))
 
@@ -75,6 +77,7 @@ func spawn_enemy() -> bool:
 	shape.radius = 18.0
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = shape
+	# Check physics layers 1 and 4 before placing an enemy.
 	query.collision_mask = 9
 	query.collide_with_areas = false
 	for attempt in range(12):

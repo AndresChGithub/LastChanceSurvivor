@@ -22,6 +22,7 @@ var selected_uid: String = ""
 
 
 func _ready() -> void:
+	# Guard the scene itself, not just the main menu button.
 	if not DatabaseManager.is_admin():
 		var destination: String = MAIN_MENU if DatabaseManager.is_signed_in() else "res://Scenes/enter_screen.tscn"
 		get_tree().call_deferred("change_scene_to_file", destination)
@@ -30,6 +31,7 @@ func _ready() -> void:
 
 
 func _refresh_accounts() -> void:
+	# Keep the selected account after refreshing the list.
 	var previous_uid := selected_uid
 	accounts = DatabaseManager.admin_list_accounts()
 	account_list.clear()
@@ -60,6 +62,7 @@ func _refresh_accounts() -> void:
 func _on_account_selected(index: int) -> void:
 	if index < 0 or index >= accounts.size():
 		return
+	# Use the permanent account ID rather than the editable username.
 	selected_uid = str(accounts[index]["player_uid"])
 	var profile := DatabaseManager.admin_get_profile(selected_uid)
 	if profile.is_empty():
@@ -95,6 +98,7 @@ func _on_world_selected(index: int) -> void:
 		return
 	var world := worlds[index]
 	var has_save := int(world["has_save"]) == 1
+	# Do not allow edits to unplayed worlds or ended runs.
 	var living := has_save and int(world.get("run_ended", 1)) == 0 and int(world.get("health", 0)) > 0
 	wood.value = int(world["wood"]) if has_save else 0
 	stone.value = int(world["stone"]) if has_save else 0
@@ -126,6 +130,7 @@ func _on_save_pressed() -> void:
 	if index < 0 or index >= worlds.size():
 		return
 	var world_id: String = str(worlds[index]["world_id"])
+	# The database checks permissions and ownership before saving.
 	if not DatabaseManager.admin_set_resources(selected_uid, world_id, int(wood.value), int(stone.value), int(fiber.value), int(meat.value)):
 		status.text = DatabaseManager.last_error
 		return

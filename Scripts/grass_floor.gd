@@ -26,9 +26,9 @@ func _process(_delta: float) -> void:
 	_refresh_visible_tiles()
 
 
-# Draw only the area around the camera, with a tile buffer at the edges.
-# No terrain nodes or collision shapes are needed for the grass.
+# Calculate which grass tiles are visible, including a buffer around the camera.
 func _refresh_visible_tiles() -> void:
+	# Convert the four viewport corners into local floor coordinates.
 	var inverse := get_global_transform_with_canvas().affine_inverse()
 	var view := get_viewport_rect()
 	var corner_a := inverse * view.position
@@ -43,6 +43,7 @@ func _refresh_visible_tiles() -> void:
 	var first := Vector2i(floori(left / TILE_SIZE) - 1, floori(top / TILE_SIZE) - 1)
 	var last := Vector2i(ceili(right / TILE_SIZE) + 1, ceili(bottom / TILE_SIZE) + 1)
 	var next_tiles := Rect2i(first, last - first)
+	# Redraw only when the visible tile bounds change.
 	if next_tiles != visible_tiles:
 		visible_tiles = next_tiles
 		queue_redraw()
@@ -51,7 +52,7 @@ func _refresh_visible_tiles() -> void:
 func _draw() -> void:
 	for y in range(visible_tiles.position.y, visible_tiles.end.y):
 		for x in range(visible_tiles.position.x, visible_tiles.end.x):
-			# Stable tile selection: walking away and back does not change the floor.
+			# The seed and tile coordinates keep the grass pattern consistent.
 			var index := posmod(hash([floor_seed, x, y]), GRASS_TEXTURES.size())
 			var texture: Texture2D = GRASS_TEXTURES[index]
 			var tile := Rect2(Vector2(x * TILE_SIZE, y * TILE_SIZE), Vector2(TILE_SIZE, TILE_SIZE))

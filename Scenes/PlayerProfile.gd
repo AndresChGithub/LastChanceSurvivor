@@ -11,6 +11,7 @@ func _ready() -> void:
 	if not DatabaseManager.is_signed_in():
 		get_tree().call_deferred("change_scene_to_file", "res://Scenes/enter_screen.tscn")
 		return
+	# The database combines lifetime stats across the account's worlds.
 	var profile := DatabaseManager.get_current_profile()
 	if profile.is_empty():
 		status_label.text = DatabaseManager.last_error
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_add_stat("Longest run", format_duration(float(profile["longest_run_seconds"])))
 
 
+# Build each stat card using the same layout.
 func _add_stat(stat_name: String, value: String) -> void:
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -1,6 +1,6 @@
 extends Node
 
-# Central audio service; all clips are bundled locally for PC and Android.
+# Shared sound effects and local audio settings.
 const CONFIG_PATH: String = "user://audio_settings.cfg"
 const STREAMS = {
 	"wood": preload("res://Assets/Sounds/wood.ogg"),
@@ -15,6 +15,7 @@ const STREAMS = {
 	"click": preload("res://Assets/Sounds/click.ogg"),
 	"error": preload("res://Assets/Sounds/error.ogg")
 }
+# Individual clip volumes in decibels, before the user volume is applied.
 const LEVELS = {"wood": -12.0, "stone": -12.0, "fiber": -12.0,
 	"hit": -10.0, "hurt": -9.0, "kill": -10.0, "eat": -10.0,
 	"craft": -12.0, "death": -8.0, "click": -18.0, "error": -16.0}
@@ -31,6 +32,7 @@ func _ready() -> void:
 	if config.load(CONFIG_PATH) == OK:
 		volume = clampf(float(config.get_value("audio", "volume", 0.75)), 0.0, 1.0)
 		muted = bool(config.get_value("audio", "muted", false))
+	# Reuse a pool of players so several sounds can overlap.
 	for i in range(VOICE_COUNT):
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -43,6 +45,7 @@ func _ready() -> void:
 func play(sound: String) -> void:
 	if muted or volume <= 0.0 or not STREAMS.has(sound) or voices.is_empty():
 		return
+	# Prefer an idle player. If all are busy, reuse the next one in the pool.
 	var voice: AudioStreamPlayer = voices[next_voice]
 	for candidate in voices:
 		if not candidate.playing:
@@ -52,6 +55,7 @@ func play(sound: String) -> void:
 	voice.stop()
 	voice.stream = STREAMS[sound]
 	voice.volume_db = float(LEVELS.get(sound, -12.0)) + linear_to_db(volume)
+	# Small pitch changes keep repeated impacts from sounding identical.
 	voice.pitch_scale = sound_rng.randf_range(0.95, 1.05) if sound in ["wood", "stone", "fiber", "hit"] else 1.0
 	voice.play()
 
@@ -82,8 +86,7 @@ func _save_settings() -> void:
 	config.save(CONFIG_PATH)
 
 
-# Connect ordinary menu/HUD buttons once, including newly created world buttons.
-# Craft recipes have their own success/failure sounds instead of a generic click.
+# Attach click sounds to buttons as scenes are loaded or created.
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		_connect_button.call_deferred(node)
@@ -97,6 +100,7 @@ func _connect_button(node: Node) -> void:
 	var button := node as BaseButton
 	if button == null:
 		return
+	# Crafting buttons already play their own success or failure sounds.
 	var parent := button.get_parent()
 	while parent != null:
 		if parent.name == "CraftingPanel":

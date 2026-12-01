@@ -1,6 +1,6 @@
 extends Control
 
-# Simple post-login menu. World selection and multiplayer come later.
+# Main menu for signed-in accounts. Multiplayer is not implemented.
 const WELCOME_SCENE: String = "res://Scenes/enter_screen.tscn"
 const WORLD_SELECT_SCENE: String = "res://Scenes/WorldSelect.tscn"
 
@@ -11,12 +11,13 @@ const WORLD_SELECT_SCENE: String = "res://Scenes/WorldSelect.tscn"
 
 func _ready() -> void:
 	if not DatabaseManager.is_signed_in():
-		# Never allow an unsigned-in user to continue into the game menus.
+		# Return to the entrance if the session is missing.
 		get_tree().call_deferred("change_scene_to_file", WELCOME_SCENE)
 		return
 
 	account_label.text = "Signed in as " + str(DatabaseManager.current_player.get("username", "Unknown"))
 	status_label.text = ""
+	# Only show the admin menu to administrator accounts.
 	admin_button.visible = DatabaseManager.is_admin()
 
 
@@ -55,6 +56,7 @@ func _on_quit_pressed() -> void:
 
 
 func _on_admin_pressed() -> void:
+	# Check permission again and save any active world before opening the panel.
 	if not DatabaseManager.is_admin():
 		status_label.text = "Administrator access required."
 		return

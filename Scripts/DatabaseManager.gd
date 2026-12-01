@@ -1,10 +1,8 @@
 extends Node
 
-# Autoload: DatabaseManager
-# Accounts have permanent UIDs. Each world has its own ID and seed.
-# Player progress and harvested terrain are stored per world, not per account.
-# Login authenticates the account; world selection is a separate step.
-# This is local-only authentication, not secure online identity verification.
+# DatabaseManager autoload: handles accounts, world saves and admin access.
+# Account UIDs stay the same even when usernames change.
+# Login selects an account; entering a world loads its separate progress.
 
 @export var db_path: String = "user://last_chance_survivor.db"
 
@@ -35,11 +33,12 @@ func _ready() -> void:
 
 
 func _prepare_tables() -> bool:
-	# Existing world saves gain missing inventory and survival columns below.
+	# Create missing tables, then add newer columns to existing saves.
 	if not db.query("PRAGMA foreign_keys = ON;"):
 		last_error = "Could not enable database foreign keys."
 		return false
 
+	# Account identity, world ownership, per-world player progress and harvested objects.
 	var statements = [
 		"""
 		CREATE TABLE IF NOT EXISTS players (
@@ -114,6 +113,7 @@ func _prepare_tables() -> bool:
 			push_error(last_error + " " + db.error_message)
 			return false
 
+	# CREATE TABLE IF NOT EXISTS does not update existing table schemas.
 	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column() and _ensure_run_columns() and _ensure_profile_columns() and _ensure_role_column()
 
 
@@ -126,7 +126,7 @@ func _ensure_crafting_columns() -> bool:
 	for row in db.query_result:
 		columns.append(str(row["name"]))
 
-	# SQLite preserves existing progress and gives old saves zero of each new item.
+	# Old saves start with zero of each newly added item.
 	for column in ["knife", "axe", "string", "bow", "pickaxe", "hoe"]:
 		if column in columns:
 			continue
@@ -137,6 +137,7 @@ func _ensure_crafting_columns() -> bool:
 	return true
 
 
+# Older saves start with full health and hunger.
 func _ensure_survival_columns() -> bool:
 	if not db.query("PRAGMA table_info(world_players);"):
 		last_error = "Could not inspect survival stats."
@@ -156,6 +157,7 @@ func _ensure_survival_columns() -> bool:
 	return true
 
 
+# Slot order is saved separately from item quantities as a JSON array.
 func _ensure_inventory_layout_column() -> bool:
 	if not db.query("PRAGMA table_info(world_players);"):
 		last_error = "Could not inspect inventory layout."
@@ -206,6 +208,7 @@ func _ensure_profile_columns() -> bool:
 	return true
 
 
+# Existing accounts and new registrations default to regular players.
 func _ensure_role_column() -> bool:
 	if not db.query("PRAGMA table_info(players);"):
 		last_error = "Could not inspect account roles."
@@ -219,8 +222,7 @@ func _ensure_role_column() -> bool:
 	return true
 
 
-# Profile totals are scoped to the signed-in account. Include the playable
-# legacy testing world in lifetime statistics but not in the count of created worlds.
+# Lifetime totals include old testing saves, but the world count excludes them.
 func get_current_profile() -> Dictionary:
 	last_error = ""
 	if not database_ready or not is_signed_in():
@@ -246,6 +248,7 @@ func _profile_for(account: Dictionary) -> Dictionary:
 	if not db.query_with_bindings(sql, [uid]):
 		last_error = "Could not load profile statistics."
 		return {}
+	# Copy the result before the next query replaces it.
 	var profile: Dictionary = db.query_result[0].duplicate(true)
 	var world_sql = "SELECT COUNT(*) AS worlds_created FROM worlds WHERE owner_uid = ? AND is_development = 0;"
 	if not db.query_with_bindings(world_sql, [uid]):
@@ -279,6 +282,7 @@ func register_account(username: String, password: String) -> bool:
 		last_error = check_password(password)
 		return false
 
+	# Generate a permanent account ID and a separate password salt.
 	var uid: String = Crypto.new().generate_random_bytes(16).hex_encode()
 	var salt: String = Crypto.new().generate_random_bytes(16).hex_encode()
 	var password_hash: String = _hash_password(password, salt)
@@ -289,6 +293,7 @@ func register_account(username: String, password: String) -> bool:
 		push_error(last_error + " " + db.error_message)
 		return false
 
+	# INSERT OR IGNORE can succeed without inserting a duplicate username.
 	if not db.query("SELECT changes() AS inserted;"):
 		last_error = "Could not verify account creation."
 		return false
@@ -325,8 +330,8 @@ func login_account(username: String, password: String) -> bool:
 		last_error = "Could not load account."
 		return false
 
+	# World-specific progress is loaded only after world selection.
 	current_account = Game_Data.User_Account.new(str(current_player["username"]), "")
-
 
 	last_error = ""
 	return true
@@ -428,8 +433,7 @@ func get_owned_worlds() -> Array[Dictionary]:
 
 
 func enter_world(world_id: String) -> bool:
-	# Currently for locally owned worlds only. Multiplayer clients later need
-	# a host-authorized join flow; their IDs must not grant automatic access.
+	# Check ownership before loading a local world.
 	last_error = ""
 	if not database_ready or not is_signed_in():
 		last_error = "Sign in before loading a world."
@@ -444,11 +448,12 @@ func enter_world(world_id: String) -> bool:
 		return false
 	var world_seed: int = int(db.query_result[0]["seed"])
 
-	# Don't silently throw away unsaved progress when changing worlds.
+	# Save the previous world before switching.
 	if not current_world_id.is_empty() and current_world_id != world_id:
 		if not save_current_account():
 			return false
 
+	# A new world gets a default player record on its first visit.
 	var membership_sql = "INSERT OR IGNORE INTO world_players (world_id, player_uid) VALUES (?, ?);"
 	if not db.query_with_bindings(membership_sql, [world_id, get_current_player_uid()]):
 		last_error = "Could not prepare player for world."
@@ -469,6 +474,7 @@ func enter_world(world_id: String) -> bool:
 		return false
 	var terrain_rows: Array = db.query_result.duplicate(true)
 
+	# Only switch the active world after all required records have loaded.
 	if current_world_id != world_id:
 		_clear_chunk_caches()
 	current_world_id = world_id
@@ -489,6 +495,7 @@ func enter_world(world_id: String) -> bool:
 	current_account.survival.health = int(progress["health"])
 	current_account.survival.hunger = int(progress["hunger"])
 	current_account.inventory_layout.clear()
+	# Limit loaded slot data to the inventory's 18 slots.
 	var saved_layout: Variant = JSON.parse_string(str(progress["inventory_layout"]))
 	if saved_layout is Array:
 		for item in saved_layout:
@@ -519,12 +526,13 @@ func get_current_world_seed() -> int:
 
 
 func save_current_account() -> bool:
-	# Uses existing Game.gd API, but writes into the ACTIVE WORLD.
+	# Save progress to the current account's active world.
 	last_error = ""
 	if not database_ready or not is_signed_in() or current_world_id.is_empty():
 		last_error = "No signed-in player and world to save."
 		return false
 
+	# Save player progress and harvested terrain together, or roll both back.
 	if not db.query("BEGIN TRANSACTION;"):
 		last_error = "Could not begin saving."
 		return false
@@ -535,6 +543,7 @@ func save_current_account() -> bool:
 			bow = ?, pickaxe = ?, hoe = ?, health = ?, hunger = ?, inventory_layout = ?, meat = ?, death_count = ?, run_ended = ?,
 			items_gathered = ?, items_crafted = ?, enemies_killed = ?, damage_taken = ?, damage_dealt = ?, food_eaten = ?, survival_seconds = ?, run_seconds = ?, longest_run_seconds = ? WHERE world_id = ? AND player_uid = ?;
 	"""
+	# The values must follow the same order as the SQL placeholders.
 	var values = [
 		current_account.score,
 		current_account.position.x,
@@ -605,11 +614,11 @@ func mark_terrain_broken(world_pos: Vector2i) -> void:
 
 
 func _terrain_key(world_pos: Vector2i) -> String:
-	# Position key supports the current tree.gd. Later the world generator
-	# should provide an ID based on chunk + generation index instead.
+	# Use world coordinates as the persistent key for harvested objects.
 	return "pos:%d:%d" % [world_pos.x, world_pos.y]
 
 
+# Clear session state. Callers must save active progress before signing out.
 func sign_out() -> void:
 	current_player = {}
 	current_account = null
@@ -625,7 +634,7 @@ func _clear_chunk_caches() -> void:
 
 
 func _hash_password(password: String, salt: String) -> String:
-	# Only for the local classroom prototype, NOT real online authentication.
+	# Salted SHA-256 is used for this local prototype, not production authentication.
 	return (salt + ":" + password).sha256_text()
 
 
@@ -634,8 +643,7 @@ func _exit_tree() -> void:
 		db.close_db()
 
 
-# Local role checks are enforced here, not just in the menu. Re-read the
-# role from SQLite so a stale session cannot retain a revoked permission.
+# Read the current role from SQLite rather than trusting the menu or cached session.
 func is_admin() -> bool:
 	if not database_ready or not is_signed_in():
 		return false
@@ -732,8 +740,7 @@ func admin_set_resources(uid: String, world_id: String, wood: int, stone: int, f
 		if amount < 0 or amount > 999999:
 			last_error = "Resource amounts must be between 0 and 999999."
 			return false
-	# Only edit existing living saves belonging to this account. A dead run
-	# must stay empty, and an unvisited world should initialize normally.
+	# Only edit living saves owned by the selected player; do not restore dead runs.
 	var sql = """
 		UPDATE world_players SET wood = ?, stone = ?, fiber = ?, meat = ?
 		WHERE world_id = ? AND player_uid = ? AND run_ended = 0 AND health > 0
@@ -748,7 +755,7 @@ func admin_set_resources(uid: String, world_id: String, wood: int, stone: int, f
 	if int(db.query_result[0]["updated"]) != 1:
 		last_error = "Select an existing, living save owned by this player."
 		return false
-	# Prevent the active session from overwriting its own administrative edit.
+	# Update the in-memory copy too if the admin is editing their active save.
 	if uid == get_current_player_uid() and world_id == current_world_id:
 		current_account.item_dict["wood"] = wood
 		current_account.item_dict["stone"] = stone

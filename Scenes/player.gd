@@ -1,12 +1,13 @@
-
 extends CharacterBody2D
 
+# Game.gd receives these signals to update inventory and lifetime stats.
 signal resource_collected(resource_type: String, amount: int)
 signal enemy_damaged(amount: int, killed: bool)
 
 const SPEED: float = 360.0
 const MobileMode = preload("res://Scripts/mobile_mode.gd")
 const EnemyScript = preload("res://Scripts/enemy.gd")
+# Melee distance and mouse targeting use separate ranges.
 const ATTACK_RANGE: float = 68.0
 const AIM_RADIUS: float = 28.0
 const ATTACK_INTERVAL: float = 0.35
@@ -18,6 +19,7 @@ var mobile_facing: Vector2 = Vector2.LEFT
 var equipped_item: String = ""
 var attack_cooldown: float = 0.0
 
+# Keep health and hunger in a separate object shared with the HUD.
 var survival := preload("res://Scripts/survival_stats.gd").new()
 
 @onready var sprite: Sprite2D = $player_sprite
@@ -34,12 +36,14 @@ func _physics_process(delta: float) -> void:
 		"move_up", "move_down"
 	)
 
+	# The joystick overrides keyboard movement only when it is active.
 	if mobile_mode and mobile_move_vector != Vector2.ZERO:
 		direction = mobile_move_vector
 
 	velocity = direction * SPEED
 	move_and_slide()
 	camera.position = position
+
 
 func is_alive() -> bool:
 	return survival.health > 0
@@ -61,45 +65,43 @@ func restore_hunger(amount: int) -> void:
 	survival.restore_hunger(amount)
 
 
+# Load the current chunk and its eight neighbors as the player explores.
 func render_chunks() -> void:
-	# chunk rendering
 	var current_chunk = Vector2i(
-	floori(position.x / 1024.0) * 1024,
-	floori(position.y / 1024.0) * 1024
-)
+		floori(position.x / 1024.0) * 1024,
+		floori(position.y / 1024.0) * 1024
+	)
 	var chunks_to_render = [
-	current_chunk, 
-	current_chunk + Vector2i(1024, 0),
-	current_chunk + Vector2i(-1024, 0),
-	current_chunk + Vector2i(0, 1024),
-	current_chunk + Vector2i(0, -1024),
-	current_chunk + Vector2i(1024, 1024),
-	current_chunk + Vector2i(-1024, -1024),
-	current_chunk + Vector2i(1024, -1024),
-	current_chunk + Vector2i(-1024, 1024)
-]
+		current_chunk,
+		current_chunk + Vector2i(1024, 0),
+		current_chunk + Vector2i(-1024, 0),
+		current_chunk + Vector2i(0, 1024),
+		current_chunk + Vector2i(0, -1024),
+		current_chunk + Vector2i(1024, 1024),
+		current_chunk + Vector2i(-1024, -1024),
+		current_chunk + Vector2i(1024, -1024),
+		current_chunk + Vector2i(-1024, 1024)
+	]
 	for chunk_pos in chunks_to_render:
-		
+		# Do not instantiate terrain a second time for a rendered chunk.
 		if Game_Data.rendered_chunks.has(chunk_pos):
 			pass
 		else:
 			if Game_Data.loaded_chunks.has(chunk_pos):
-				# render the chunk
 				render_chunk(Game_Data.loaded_chunks[chunk_pos])
 				Game_Data.rendered_chunks[chunk_pos] = Game_Data.loaded_chunks[chunk_pos]
 			else:
-				
-				# generate the chunk, then render it
+				# Use the saved world seed so terrain is repeatable.
 				Game_Data.loaded_chunks[chunk_pos] = Game_Data.Chunk.new(chunk_pos, DatabaseManager.get_current_world_seed())
 				render_chunk(Game_Data.loaded_chunks[chunk_pos])
 				Game_Data.rendered_chunks[chunk_pos] = Game_Data.loaded_chunks[chunk_pos]
-
 
 
 func _process(delta: float) -> void:
 	if get_tree().current_scene.name == "Game":
 		render_chunks()
 
+	# Face the cursor on PC and the last movement direction on mobile.
 	var mouse_direction = get_global_mouse_position() - sprite.global_position
 	if mobile_mode:
 		if mobile_move_vector != Vector2.ZERO:
@@ -117,29 +119,28 @@ func _process(delta: float) -> void:
 		12.0 * delta
 	)
 
-	# print(scene_file_path)
 	if get_tree().current_scene.name == "Game":
 		render_chunks()
-	
-	
-				
-				
+
+
 const tree_scene = preload("res://Scenes/Tree.tscn")
 const boulder_scene = preload("res://Scenes/Boulder.tscn")
 const plant_scene = preload("res://Scenes/Plant.tscn")
+
+
+# Turn generated terrain records into interactive scene objects.
 func render_chunk(chunk: Game_Data.Chunk):
-	# print(chunk.terrain.size())
 	for terrain in chunk.terrain:
 		var pos = terrain.position + chunk.position
+		# Leave an open area around the world origin for spawning.
 		if abs(pos.x) < 250 and abs(pos.y) < 250:
 			continue
-		
+
 		if terrain.type == "Tree":
 			var tree = tree_scene.instantiate()
 			tree.position = terrain.position + chunk.position
 			tree.resources_collected.connect(resource_collected.emit)
 			get_parent().add_child(tree)
-			#render the tree
 		if terrain.type == "Boulder":
 			var boulder = boulder_scene.instantiate()
 			boulder.position = terrain.position + chunk.position
@@ -150,8 +151,6 @@ func render_chunk(chunk: Game_Data.Chunk):
 			plant.position = terrain.position + chunk.position
 			plant.resources_collected.connect(resource_collected.emit)
 			get_parent().add_child(plant)
-	
-	
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -187,6 +186,7 @@ func mobile_interact() -> void:
 	try_harvest()
 
 
+# Items without a melee bonus use fist damage.
 static func attack_damage_for(item: String) -> int:
 	match item:
 		"knife":
@@ -218,6 +218,7 @@ func try_attack_enemy() -> bool:
 
 	if closest_enemy == null:
 		return false
+	# A targeted enemy consumes the interaction even during cooldown.
 	if not is_alive() or attack_cooldown > 0.0:
 		return true
 
@@ -229,11 +230,13 @@ func try_attack_enemy() -> bool:
 func _hit_enemy(enemy: EnemyScript) -> void:
 	if not is_alive():
 		return
+	# Count actual HP lost, not damage beyond the enemy's remaining health.
 	var before := enemy.health
 	var killed := enemy.take_damage(attack_damage_for(equipped_item))
 	var dealt := before - enemy.health
 	if dealt > 0:
 		enemy_damaged.emit(dealt, killed)
+	# Award one meat for a confirmed kill.
 	if killed:
 		resource_collected.emit("meat", 1)
 
@@ -244,6 +247,7 @@ func try_harvest() -> void:
 	var closest_resource: Node2D = null
 	var closest_distance: float = INF
 
+	# Only consider harvestable bodies within the interaction area.
 	for body in interaction_range.get_overlapping_bodies():
 		if not body.is_in_group("harvestable"):
 			continue
@@ -263,5 +267,6 @@ func try_harvest() -> void:
 		closest_resource.harvest(harvest_hits_for(equipped_item))
 
 
+# A pickaxe can collect up to three hits of resources at once.
 static func harvest_hits_for(item: String) -> int:
 	return 3 if item == "pickaxe" else 1

@@ -5,6 +5,7 @@ extends Control
 @onready var status_label: Label = $Center/Panel/Margin/VBoxContainer/StatusLabel
 
 
+# Use the same password rules as the database.
 func good_password(password: String) -> String:
 	return DatabaseManager.check_password(password)
 
@@ -24,6 +25,7 @@ func _on_button_button_down() -> void:
 		password_input.placeholder_text = password_result
 		return
 
+	# Registration does not sign the player in automatically.
 	if DatabaseManager.register_account(username, password):
 		status_label.text = "Account created! Click Go to Login."
 		password_input.clear()

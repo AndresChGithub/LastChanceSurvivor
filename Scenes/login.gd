@@ -6,6 +6,7 @@ extends Control
 
 
 func _on_login_pressed() -> void:
+	# Trim the username, but keep the password exactly as entered.
 	var username: String = username_input.text.strip_edges()
 	var password: String = password_input.text
 

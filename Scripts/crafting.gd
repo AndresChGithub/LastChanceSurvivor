@@ -10,6 +10,7 @@ class CraftableItem:
 		recipe = recipe_
 
 
+# Keep recipe costs here so the crafting UI and validation use the same values.
 var recipe_book: Array[CraftableItem] = [
 	CraftableItem.new("knife", {
 		"wood": 5,
@@ -48,6 +49,7 @@ func get_recipe(item_name: String) -> CraftableItem:
 	return null
 
 
+# Check every ingredient before changing the inventory.
 func can_craft(item_name: String, inventory: Dictionary) -> bool:
 	var item := get_recipe(item_name)
 	if item == null:
@@ -59,6 +61,7 @@ func can_craft(item_name: String, inventory: Dictionary) -> bool:
 	return true
 
 
+# Consume the ingredients and add one crafted item only if the recipe is affordable.
 func craft(item_name: String, inventory: Dictionary) -> bool:
 	var item := get_recipe(item_name)
 	if item == null or not can_craft(item_name, inventory):

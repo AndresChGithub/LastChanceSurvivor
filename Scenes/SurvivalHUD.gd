@@ -11,7 +11,9 @@ const Stats = preload("res://Scripts/survival_stats.gd")
 var stats: Stats
 
 
+# Bind to the player\'s stats instead of maintaining separate HUD values.
 func bind_stats(player_stats: Stats) -> void:
+	# Disconnect the old signal before rebinding to another stats object.
 	if stats != null and stats.changed.is_connected(_refresh_stats):
 		stats.changed.disconnect(_refresh_stats)
 	stats = player_stats
@@ -21,6 +23,7 @@ func bind_stats(player_stats: Stats) -> void:
 	_refresh_stats()
 
 
+# Refresh both bars and labels whenever a survival value changes.
 func _refresh_stats() -> void:
 	health_bar.value = stats.health
 	hunger_bar.value = stats.hunger

@@ -7,6 +7,7 @@ signal layout_changed
 const MobileMode = preload("res://Scripts/mobile_mode.gd")
 const SLOT_COUNT: int = 6
 const INVENTORY_SLOT_COUNT: int = 18
+# Known item types; this order is only used when adding multiple new stacks.
 const ITEM_ORDER = ["wood", "stone", "fiber", "knife", "axe", "string", "bow", "pickaxe", "hoe", "meat"]
 const ITEM_ICONS = {
 	"wood": preload("res://Assets/tree_.png"),
@@ -16,8 +17,8 @@ const ITEM_ICONS = {
 	"axe": preload("res://Assets/axe.png")
 }
 
-# The first six slots are selectable; the remaining twelve are storage.
-# Item quantities come from the existing account/guest inventory.
+# The first six slots are selectable; the other twelve are storage.
+# Slot positions and item quantities are kept separately.
 var slots: Array[String] = ["", "", "", "", "", ""]
 var selected_slot: int = 0
 var buttons: Array[Button] = []
@@ -29,6 +30,7 @@ var inventory_slots: Array[String] = []
 
 
 func _ready() -> void:
+	# Slot indices run from the hotbar to the bottom and then top storage row.
 	for i in range(SLOT_COUNT):
 		var button := get_child(i) as Button
 		buttons.append(button)
@@ -99,6 +101,7 @@ func restore_layout(layout: Array) -> void:
 	# update_inventory() reconciles these positions with actual quantities.
 
 
+# Swap whole stacks without changing their quantities.
 func move_item(from_index: int, to_index: int) -> bool:
 	if from_index < 0 or from_index >= INVENTORY_SLOT_COUNT:
 		return false
@@ -118,6 +121,7 @@ func move_item(from_index: int, to_index: int) -> bool:
 
 
 func _connect_drag(button: Button, index: int) -> void:
+	# Bind the slot index so every button can use the same drag handlers.
 	button.set_drag_forwarding(
 		_start_drag.bind(index),
 		_can_drop.bind(index),
@@ -130,6 +134,7 @@ func _start_drag(_at_position: Vector2, index: int) -> Variant:
 	if item.is_empty() or item_counts.get(item, 0) <= 0:
 		return null
 
+	# Godot displays this temporary panel while the item is being dragged.
 	var preview := Panel.new()
 	preview.custom_minimum_size = Vector2(32, 32)
 	preview.size = Vector2(32, 32)
@@ -155,6 +160,7 @@ func _start_drag(_at_position: Vector2, index: int) -> Variant:
 
 
 func _can_drop(_at_position: Vector2, data: Variant, index: int) -> bool:
+	# Only accept items from this inventory that still exist in their source slot.
 	if not data is Dictionary or data.get("hotbar") != self:
 		return false
 	if not data.get("slot") is int:
@@ -211,7 +217,8 @@ func _refresh_slots() -> void:
 
 
 func _draw_slot(button: Button, item_name: String, index: int) -> void:
-	# These controls are display-only so the button still receives clicks.
+	# Create display controls once and reuse them when the inventory changes.
+	# Ignore mouse input on the controls so the slot button receives it.
 	if not button.has_node("ItemIcon"):
 		var icon := TextureRect.new()
 		icon.name = "ItemIcon"
@@ -232,7 +239,7 @@ func _draw_slot(button: Button, item_name: String, index: int) -> void:
 	var count: int = item_counts.get(item_name, 0)
 	icon.texture = ITEM_ICONS.get(item_name)
 	name_label.text = item_name.capitalize() if icon.texture == null else ""
-	# Abbreviate the one long name to keep it inside a 32px slot.
+	# Shorten the pickaxe label to fit the slot.
 	if item_name == "pickaxe":
 		name_label.text = "Pick"
 	number_label.text = str(index + 1) if index >= 0 else ""
@@ -255,6 +262,7 @@ func _make_label(button: Button, node_name: String, pos: Vector2, label_size: Ve
 	button.add_child(label)
 
 
+# Handle shortcuts that were not consumed by another UI control.
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey:
 		return

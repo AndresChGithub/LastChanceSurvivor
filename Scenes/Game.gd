@@ -3,7 +3,7 @@ extends Node2D
 
 @export var allow_guest_testing: bool = false
 
-# Ids for the items in the top-right menu dropdown.
+# IDs used by the in-game menu.
 enum MenuItem { ACCOUNT, SAVE, SAVE_AND_EXIT, ADD_TEST_WOOD }
 
 @onready var mobile_controls = $CanvasLayer/HUD/MobileControls
@@ -41,9 +41,8 @@ var guest_resources: Dictionary[String, int] = {
 
 
 func _ready() -> void:
-	# rendered_chunks is a static var, so it survives scene changes. The tree/
-	# boulder/plant nodes from the last time this scene was open were freed
-	# on logout, so forget them here or render_chunks() will skip every chunk.
+	# The chunk cache survives scene changes, but the terrain nodes do not.
+	# Clear it so the new scene can generate its terrain again.
 	Game_Data.rendered_chunks.clear()
 
 	player.resource_collected.connect(_on_resource_collected)
@@ -52,6 +51,7 @@ func _ready() -> void:
 
 	var account = DatabaseManager.current_account
 
+	# Only enter gameplay with a selected world, unless testing as a guest.
 	if account == null and not allow_guest_testing:
 		get_tree().call_deferred(
 			"change_scene_to_file",
@@ -63,6 +63,7 @@ func _ready() -> void:
 		get_tree().call_deferred("change_scene_to_file", "res://Scenes/WorldSelect.tscn")
 		return
 
+	# Use the saved survival state directly so the HUD and account stay in sync.
 	if account != null:
 		player.survival = account.survival
 	survival_hud.bind_stats(player.survival)
@@ -71,10 +72,11 @@ func _ready() -> void:
 	enemy_spawner.player = player
 	if account != null:
 		enemy_spawner.run_seconds = account.run_seconds
-	# Enemies use collision layer 4; don't change the shared login player scene.
+	# Enable collision layer 4 here without changing the entrance player scene.
 	player.collision_mask |= 8
 	survival_hud.hotbar.selection_changed.connect(_on_hotbar_selection_changed)
 	survival_hud.hotbar.inventory_toggled.connect(_on_inventory_toggled)
+	# Restore the saved layout before listening for changes to it.
 	if account != null:
 		survival_hud.hotbar.restore_layout(account.inventory_layout)
 	survival_hud.hotbar.layout_changed.connect(_on_inventory_layout_changed)
@@ -97,6 +99,7 @@ func _ready() -> void:
 		_end_run()
 
 
+# Survival time and hunger advance only while the player is alive.
 func _process(delta: float) -> void:
 	if not run_over and player.is_alive():
 		var account = DatabaseManager.current_account
@@ -115,6 +118,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# Both the keyboard shortcut and the mobile Eat button use this function.
 func _eat_selected_meat() -> void:
 	if run_over or not player.is_alive():
 		return
@@ -140,7 +144,7 @@ func _build_menu(account: Game_Data.User_Account) -> void:
 	popup.add_theme_font_size_override("font_size", 12)
 	popup.id_pressed.connect(_on_menu_item_pressed)
 
-	# First row just shows who is playing; it can't be clicked.
+	# The first row identifies the session and is not selectable.
 	if account != null:
 		popup.add_item("Signed in as " + account.username, MenuItem.ACCOUNT)
 	else:
@@ -191,6 +195,7 @@ func _on_resource_collected(resource_type: String, amount: int) -> void:
 		push_error("Unknown harvested resource: " + resource_type)
 		return
 
+	# Guest inventory is temporary; signed-in players also record lifetime totals.
 	if DatabaseManager.current_account == null:
 		guest_resources[resource_type] += amount
 	else:
@@ -209,7 +214,7 @@ func _on_resource_collected(resource_type: String, amount: int) -> void:
 
 func _toggle_crafting() -> void:
 	crafting_panel.visible = not crafting_panel.visible
-	# The recipe list covers part of the touch movement area.
+	# Disable touch movement while the recipe list covers the controls.
 	mobile_controls.set_controls_enabled(not crafting_panel.visible and not run_over)
 	crafting_toggle.text = "Close crafting" if crafting_panel.visible else "Crafting"
 	if crafting_panel.visible:
@@ -223,6 +228,7 @@ func _on_craft_pressed(item_name: String) -> void:
 	if DatabaseManager.current_account != null:
 		inventory = DatabaseManager.current_account.item_dict
 
+	# Count a crafted item only after its recipe succeeds.
 	if not crafting.craft(item_name, inventory):
 		AudioManager.play("error")
 		_show_status("Not enough resources to craft " + item_name)
@@ -235,6 +241,7 @@ func _on_craft_pressed(item_name: String) -> void:
 	_update_inventory()
 
 
+# Copy the live player position into the account before writing the save.
 func _on_save_pressed() -> void:
 	if run_over:
 		return
@@ -255,15 +262,14 @@ func _on_save_pressed() -> void:
 		_show_status(DatabaseManager.last_error)
 
 
-# Saves and goes back to the main menu. The player stays signed in, so
-# Play on the main menu drops them back where they left off.
+# Save before leaving the world, keeping the current account signed in.
 func _on_save_and_exit_pressed() -> void:
 	if run_over:
 		return
 	var account = DatabaseManager.current_account
 
 	if account == null:
-		# Admin mode isn't signed in, so the main menu would bounce it anyway.
+		# Guest testing has no signed-in account; return to the entrance.
 		get_tree().change_scene_to_file("res://Scenes/enter_screen.tscn")
 		return
 
@@ -279,6 +285,7 @@ func _on_save_and_exit_pressed() -> void:
 	get_tree().change_scene_to_file("res://Scenes/MainMenu.tscn")
 
 
+# Refresh the hotbar and recipe labels from the same inventory.
 func _update_inventory() -> void:
 	var resources := guest_resources
 
@@ -295,6 +302,7 @@ func _update_inventory() -> void:
 		button.text = "%s (%d owned)\n%s" % [item.name.capitalize(), resources.get(item.name, 0), ", ".join(costs)]
 
 
+# Move the status message above the expanded inventory.
 func _on_inventory_toggled(expanded: bool) -> void:
 	status_label.offset_top = -126.0 if expanded else -54.0
 	status_label.offset_bottom = -114.0 if expanded else -42.0
@@ -327,12 +335,14 @@ func _on_survival_changed() -> void:
 		_end_run()
 
 
+# Moving a stack can change the equipped item without changing the selected slot.
 func _on_inventory_layout_changed() -> void:
 	_on_hotbar_selection_changed(survival_hud.hotbar.selected_slot)
 	if DatabaseManager.current_account != null:
 		DatabaseManager.current_account.inventory_layout = survival_hud.hotbar.get_layout()
 
 
+# Stop gameplay and record the death before allowing another run.
 func _end_run() -> void:
 	if run_over:
 		return
@@ -351,7 +361,7 @@ func _end_run() -> void:
 	status_label.hide()
 
 	var account = DatabaseManager.current_account
-	# Loading an already-ended run should not replay the death sound.
+	# Do not replay the death sound when loading an ended run.
 	if account == null or not account.run_ended:
 		AudioManager.play("death")
 	if account != null:
@@ -367,6 +377,7 @@ func _end_run() -> void:
 	_save_ended_run()
 
 
+# Keep the death screen open if the database write fails.
 func _save_ended_run() -> bool:
 	var account = DatabaseManager.current_account
 	if account != null:
@@ -379,6 +390,7 @@ func _save_ended_run() -> bool:
 	return true
 
 
+# Start a fresh run in the same world, retaining its lifetime statistics.
 func _on_new_run_pressed() -> void:
 	if not run_over or not _save_ended_run():
 		return

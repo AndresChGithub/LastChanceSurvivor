@@ -5,6 +5,7 @@ extends Control
 @onready var mute_button: CheckButton = $Center/Panel/Margin/Content/Mute
 
 
+# Load saved settings without triggering the change callbacks.
 func _ready() -> void:
 	volume_slider.set_value_no_signal(AudioManager.volume * 100.0)
 	mute_button.set_pressed_no_signal(AudioManager.muted)
@@ -12,6 +13,7 @@ func _ready() -> void:
 
 
 func _on_volume_changed(value: float) -> void:
+	# Convert the displayed percentage to a value between 0 and 1.
 	AudioManager.set_volume(value / 100.0)
 	_update_label(value)
 
