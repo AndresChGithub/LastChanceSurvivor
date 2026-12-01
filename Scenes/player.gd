@@ -4,6 +4,13 @@ extends CharacterBody2D
 signal resource_collected(resource_type: String, amount: int)
 
 const SPEED: float = 360.0
+const EnemyScript = preload("res://Scripts/enemy.gd")
+const ATTACK_RANGE: float = 68.0
+const AIM_RADIUS: float = 28.0
+const ATTACK_INTERVAL: float = 0.35
+
+var equipped_item: String = ""
+var attack_cooldown: float = 0.0
 
 var survival := preload("res://Scripts/survival_stats.gd").new()
 
@@ -11,7 +18,8 @@ var survival := preload("res://Scripts/survival_stats.gd").new()
 @onready var interaction_range: Area2D = $InteractionRange
 @onready var camera: Camera2D = $"../Camera2D"
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	var direction = Input.get_vector(
 		"move_left", "move_right",
 		"move_up", "move_down"
@@ -20,6 +28,10 @@ func _physics_process(_delta: float) -> void:
 	velocity = direction * SPEED
 	move_and_slide()
 	camera.position = position
+
+func is_alive() -> bool:
+	return survival.health > 0
+
 
 func take_damage(amount: int) -> void:
 	survival.take_damage(amount)
@@ -128,7 +140,47 @@ func render_chunk(chunk: Game_Data.Chunk):
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("harvest"):
-		try_harvest()
+		if not try_attack_enemy():
+			try_harvest()
+
+
+static func attack_damage_for(item: String) -> int:
+	match item:
+		"knife":
+			return 15
+		"axe":
+			return 20
+		"pickaxe":
+			return 10
+		_:
+			return 5
+
+
+# Click an enemy within melee range; otherwise keep normal harvesting.
+func try_attack_enemy() -> bool:
+	var closest_enemy: EnemyScript = null
+	var closest_distance := AIM_RADIUS
+	var mouse_position := get_global_mouse_position()
+
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as EnemyScript
+		if enemy == null or enemy.is_queued_for_deletion():
+			continue
+		if global_position.distance_to(enemy.global_position) > ATTACK_RANGE:
+			continue
+		var distance := mouse_position.distance_to(enemy.global_position)
+		if distance <= closest_distance:
+			closest_distance = distance
+			closest_enemy = enemy
+
+	if closest_enemy == null:
+		return false
+	if not is_alive() or attack_cooldown > 0.0:
+		return true
+
+	closest_enemy.take_damage(attack_damage_for(equipped_item))
+	attack_cooldown = ATTACK_INTERVAL
+	return true
 
 
 func try_harvest() -> void:

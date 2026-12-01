@@ -14,6 +14,7 @@ const SUITES = [
 	"res://tests/test_harvesting.gd",
 	"res://tests/test_crafting.gd",
 	"res://tests/test_survival.gd",
+	"res://tests/test_combat.gd",
 ]
 
 

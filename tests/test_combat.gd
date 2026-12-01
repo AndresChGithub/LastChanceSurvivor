@@ -1,0 +1,104 @@
+extends "res://tests/test_case.gd"
+
+const EnemyScene = preload("res://Scenes/Enemy.tscn")
+const EnemyScript = preload("res://Scripts/enemy.gd")
+const PlayerScript = preload("res://Scenes/player.gd")
+const Spawner = preload("res://Scripts/enemy_spawner.gd")
+
+class TestPlayer extends Node2D:
+	var health: int = 100
+
+	func is_alive() -> bool:
+		return health > 0
+
+	func take_damage(amount: int) -> void:
+		health = maxi(0, health - amount)
+
+var tree: SceneTree
+var enemy: EnemyScript
+var player: TestPlayer
+var spawner: Spawner
+
+
+func before_each() -> void:
+	player = TestPlayer.new()
+	player.position = Vector2(100, 0)
+	tree.root.add_child(player)
+	enemy = EnemyScene.instantiate() as EnemyScript
+	enemy.target = player
+	tree.root.add_child(enemy)
+
+
+func after_each() -> void:
+	if is_instance_valid(enemy):
+		enemy.free()
+	if is_instance_valid(spawner):
+		spawner.free()
+	if is_instance_valid(player):
+		player.free()
+
+
+func test_enemy_chases_only_in_detection_range() -> void:
+	check(enemy.is_in_group("enemies"), "combat target group")
+	enemy.update_behavior(0.0)
+	check_eq(enemy.state, EnemyScript.State.CHASE, "enemy detects player")
+	check_eq(enemy.velocity, Vector2(180, 0), "enemy moves toward player")
+	player.position = Vector2(400, 0)
+	enemy.update_behavior(0.0)
+	check_eq(enemy.state, EnemyScript.State.IDLE, "far player ignored")
+	check_eq(enemy.velocity, Vector2.ZERO, "enemy stops moving")
+
+
+func test_enemy_attacks_with_cooldown() -> void:
+	player.position = Vector2(25, 0)
+	enemy.update_behavior(0.0)
+	check_eq(enemy.state, EnemyScript.State.ATTACK, "close player attacked")
+	check_eq(player.health, 90, "enemy deals damage")
+	enemy.update_behavior(0.5)
+	check_eq(player.health, 90, "cannot attack during cooldown")
+	enemy.update_behavior(1.0)
+	check_eq(player.health, 80, "attacks again after cooldown")
+
+
+func test_enemy_cannot_attack_out_of_range_or_dead_player() -> void:
+	check(not enemy.try_attack(), "out of range")
+	player.position = Vector2(25, 0)
+	player.health = 0
+	enemy.update_behavior(0.0)
+	check_eq(enemy.state, EnemyScript.State.IDLE, "depleted player ignored")
+	check(not enemy.try_attack(), "depleted player cannot be attacked")
+
+
+func test_enemy_takes_damage_and_dies() -> void:
+	check_eq(enemy.health, 30, "starts at full health")
+	enemy.take_damage(-10)
+	check_eq(enemy.health, 30, "negative damage ignored")
+	enemy.take_damage(15)
+	check_eq(enemy.health, 15, "enemy loses health")
+	check(not enemy.is_queued_for_deletion(), "enemy survives first hit")
+	enemy.take_damage(20)
+	check_eq(enemy.health, 0, "health clamped to zero")
+	check_eq(enemy.state, EnemyScript.State.DEAD, "enemy defeated")
+	check(enemy.is_queued_for_deletion(), "defeated enemy removed")
+	check(not enemy.try_attack(), "defeated enemy cannot attack")
+
+
+func test_equipped_item_damage() -> void:
+	check_eq(PlayerScript.attack_damage_for(""), 5, "fists")
+	check_eq(PlayerScript.attack_damage_for("wood"), 5, "resource stack")
+	check_eq(PlayerScript.attack_damage_for("knife"), 15, "knife")
+	check_eq(PlayerScript.attack_damage_for("axe"), 20, "axe")
+	check_eq(PlayerScript.attack_damage_for("pickaxe"), 10, "pickaxe")
+	check_eq(PlayerScript.attack_damage_for("bow"), 5, "ranged attacks not implemented")
+
+
+func test_spawner_respects_capacity_and_depleted_health() -> void:
+	spawner = Spawner.new()
+	spawner.player = player
+	tree.root.add_child(spawner)
+	spawner.max_enemies = 0
+	check(not spawner.spawn_enemy(), "population cap")
+	spawner.max_enemies = 5
+	player.health = 0
+	check(not spawner.spawn_enemy(), "no spawn for depleted player")
+	check_eq(spawner.enemies.size(), 0, "no unexpected enemies")

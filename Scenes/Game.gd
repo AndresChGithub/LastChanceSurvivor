@@ -7,6 +7,7 @@ extends Node2D
 enum MenuItem { ACCOUNT, SAVE, SAVE_AND_EXIT, ADD_TEST_WOOD }
 
 @onready var player: CharacterBody2D = $Player
+@onready var enemy_spawner = $EnemySpawner
 @onready var survival_hud = $CanvasLayer/HUD/SurvivalHUD
 @onready var status_label: Label = $CanvasLayer/HUD/StatusLabel
 @onready var status_timer: Timer = $CanvasLayer/HUD/StatusTimer
@@ -51,6 +52,11 @@ func _ready() -> void:
 	if account != null:
 		player.survival = account.survival
 	survival_hud.bind_stats(player.survival)
+	player.survival.changed.connect(_on_survival_changed)
+	enemy_spawner.player = player
+	# Enemies use collision layer 4; don't change the shared login player scene.
+	player.collision_mask |= 8
+	survival_hud.hotbar.selection_changed.connect(_on_hotbar_selection_changed)
 	survival_hud.hotbar.inventory_toggled.connect(_on_inventory_toggled)
 	if account != null:
 		survival_hud.hotbar.restore_layout(account.inventory_layout)
@@ -210,6 +216,16 @@ func _on_inventory_toggled(expanded: bool) -> void:
 	status_label.offset_bottom = -114.0 if expanded else -42.0
 
 
+func _on_hotbar_selection_changed(_index: int) -> void:
+	player.equipped_item = survival_hud.hotbar.get_selected_item()
+
+
+func _on_survival_changed() -> void:
+	if player.survival.health == 0:
+		_show_status("Health depleted")
+
+
 func _on_inventory_layout_changed() -> void:
+	_on_hotbar_selection_changed(survival_hud.hotbar.selected_slot)
 	if DatabaseManager.current_account != null:
 		DatabaseManager.current_account.inventory_layout = survival_hud.hotbar.get_layout()

@@ -5,11 +5,16 @@
 
 [ext_resource type="PackedScene" path="res://Scenes/SurvivalHUD.tscn" id="3_survival"]
 
+[ext_resource type="Script" path="res://Scripts/enemy_spawner.gd" id="4_enemy_spawner"]
+
 [node name="Game" type="Node2D" unique_id=735513906]
 script = ExtResource("1_game")
 allow_guest_testing = true
 
 [node name="Player" parent="." unique_id=713716686 instance=ExtResource("1_iukft")]
+
+[node name="EnemySpawner" type="Node2D" parent="."]
+script = ExtResource("4_enemy_spawner")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=904886644]
 
