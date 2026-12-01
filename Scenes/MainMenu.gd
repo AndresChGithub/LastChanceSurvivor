@@ -33,7 +33,7 @@ func _on_profile_pressed() -> void:
 
 
 func _on_settings_pressed() -> void:
-	status_label.text = "Settings are coming later."
+	get_tree().change_scene_to_file("res://Scenes/AudioSettings.tscn")
 
 
 func _on_log_out_pressed() -> void:

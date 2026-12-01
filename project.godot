@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 DatabaseManager="*uid://bw708av6flugs"
+AudioManager="*res://Scripts/AudioManager.gd"
 
 [display]
 

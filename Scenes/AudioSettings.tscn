@@ -1,0 +1,81 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scenes/AudioSettings.gd" id="1"]
+[ext_resource type="Theme" path="res://Scenes/MenuTheme.tres" id="2"]
+
+[node name="AudioSettings" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.062745, 0.094118, 0.113725, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_bottom = 15
+
+[node name="Content" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.968627, 0.784314, 0.486275, 1)
+text = "AUDIO SETTINGS"
+horizontal_alignment = 1
+
+[node name="VolumeLabel" type="Label" parent="Center/Panel/Margin/Content"]
+layout_mode = 2
+text = "Sound effects: 75%"
+
+[node name="Volume" type="HSlider" parent="Center/Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+max_value = 100.0
+step = 5.0
+value = 75.0
+
+[node name="Mute" type="CheckButton" parent="Center/Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+text = "Mute sound effects"
+
+[node name="Preview" type="Button" parent="Center/Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+text = "Test Sound"
+
+[node name="Back" type="Button" parent="Center/Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+text = "Back to Main Menu"
+
+[connection signal="value_changed" from="Center/Panel/Margin/Content/Volume" to="." method="_on_volume_changed"]
+[connection signal="toggled" from="Center/Panel/Margin/Content/Mute" to="." method="_on_mute_toggled"]
+[connection signal="pressed" from="Center/Panel/Margin/Content/Preview" to="." method="_on_preview_pressed"]
+[connection signal="pressed" from="Center/Panel/Margin/Content/Back" to="." method="_on_back_pressed"]

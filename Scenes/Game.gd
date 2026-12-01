@@ -125,6 +125,7 @@ func _eat_selected_meat() -> void:
 	if DatabaseManager.current_account != null:
 		inventory = DatabaseManager.current_account.item_dict
 	if player.survival.eat_meat(inventory):
+		AudioManager.play("eat")
 		if DatabaseManager.current_account != null:
 			DatabaseManager.current_account.food_eaten += 1
 		_show_status("Ate meat (+20 hunger)")
@@ -195,6 +196,8 @@ func _on_resource_collected(resource_type: String, amount: int) -> void:
 	else:
 		DatabaseManager.current_account.item_dict[resource_type] += amount
 		DatabaseManager.current_account.items_gathered += amount
+	if amount > 0 and resource_type != "meat":
+		AudioManager.play(resource_type)
 	if resource_type == "meat":
 		if mobile_controls.mobile_enabled:
 			_show_status("+%d meat (select and tap Eat)" % amount)
@@ -221,11 +224,13 @@ func _on_craft_pressed(item_name: String) -> void:
 		inventory = DatabaseManager.current_account.item_dict
 
 	if not crafting.craft(item_name, inventory):
+		AudioManager.play("error")
 		_show_status("Not enough resources to craft " + item_name)
 		return
 
 	if DatabaseManager.current_account != null:
 		DatabaseManager.current_account.items_crafted += 1
+	AudioManager.play("craft")
 	_show_status("Crafted 1 " + item_name)
 	_update_inventory()
 
@@ -300,12 +305,17 @@ func _on_hotbar_selection_changed(_index: int) -> void:
 
 
 func _on_damage_taken(amount: int) -> void:
-	if not run_over and DatabaseManager.current_account != null:
-		DatabaseManager.current_account.damage_taken += amount
+	if not run_over and amount > 0:
+		AudioManager.play("hurt")
+		if DatabaseManager.current_account != null:
+			DatabaseManager.current_account.damage_taken += amount
 
 
 func _on_enemy_damaged(amount: int, killed: bool) -> void:
-	if run_over or DatabaseManager.current_account == null:
+	if run_over or amount <= 0:
+		return
+	AudioManager.play("kill" if killed else "hit")
+	if DatabaseManager.current_account == null:
 		return
 	DatabaseManager.current_account.damage_dealt += amount
 	if killed:
@@ -341,6 +351,9 @@ func _end_run() -> void:
 	status_label.hide()
 
 	var account = DatabaseManager.current_account
+	# Loading an already-ended run should not replay the death sound.
+	if account == null or not account.run_ended:
+		AudioManager.play("death")
 	if account != null:
 		account.end_run()
 	else:

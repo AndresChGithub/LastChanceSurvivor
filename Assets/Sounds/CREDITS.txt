@@ -1,0 +1,12 @@
+Last Chance Survivor — installed sound effects
+wood: impactWood_medium_000.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/impact-sounds
+stone: impactMining_000.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/impact-sounds
+fiber: footstep_grass_000.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/impact-sounds
+hit: impactSoft_heavy_000.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/impact-sounds
+hurt: impactSoft_heavy_002.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/impact-sounds
+click: click_001.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/interface-sounds
+craft: confirmation_001.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/interface-sounds
+error: error_001.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/interface-sounds
+kill: powerUp2.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/digital-audio
+death: lowDown.ogg — Kenney, CC0 1.0 — https://kenney.nl/assets/digital-audio
+eat: Original synthesized fallback supplied with the audio patch (not a downloaded recording)
