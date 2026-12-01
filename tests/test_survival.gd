@@ -160,3 +160,67 @@ func test_new_items_do_not_replace_moved_stacks() -> void:
 	hotbar.update_inventory({"wood": 4, "stone": 2})
 	check_eq(hotbar.get_slot_item(1), "wood", "wood remains in chosen slot")
 	check_eq(hotbar.get_slot_item(0), "stone", "new stack uses free slot")
+
+
+func test_hunger_ticks_and_starvation() -> void:
+	var stats := Stats.new()
+	stats.advance_time(4.0)
+	check_eq(stats.hunger, 100, "no early hunger loss")
+	stats.advance_time(1.0)
+	check_eq(stats.hunger, 99, "hunger falls every five seconds")
+	stats.hunger = 0
+	stats.advance_time(2.0)
+	check_eq(stats.health, 100, "no early starvation damage")
+	stats.advance_time(1.0)
+	check_eq(stats.health, 95, "starvation damage")
+	stats.advance_time(6.0)
+	check_eq(stats.health, 85, "continued starvation")
+
+
+func test_eating_meat_uses_one_item_and_clamps_hunger() -> void:
+	var stats := Stats.new()
+	var inventory := {"meat": 2}
+	check(not stats.eat_meat(inventory), "full hunger prevents waste")
+	stats.hunger = 70
+	check(stats.eat_meat(inventory), "eat one meat")
+	check_eq(stats.hunger, 90, "restores twenty hunger")
+	check_eq(inventory["meat"], 1, "one meat consumed")
+	check(stats.eat_meat(inventory), "eat second meat")
+	check_eq(stats.hunger, 100, "hunger capped at one hundred")
+	check_eq(inventory["meat"], 0, "last meat consumed")
+	stats.hunger = 50
+	check(not stats.eat_meat(inventory), "cannot eat without meat")
+	stats.health = 0
+	inventory["meat"] = 1
+	check(not stats.eat_meat(inventory), "dead player cannot eat")
+
+
+func test_regeneration_and_dead_stats() -> void:
+	var stats := Stats.new()
+	stats.health = 80
+	stats.advance_time(5.0)
+	check_eq(stats.health, 82, "well-fed regeneration")
+	stats.hunger = 80
+	stats.advance_time(5.0)
+	check_eq(stats.health, 82, "no healing at or below eighty hunger")
+	stats.health = 0
+	stats.hunger = 100
+	stats.advance_time(20.0)
+	check_eq(stats.health, 0, "dead player does not regenerate")
+	check_eq(stats.hunger, 100, "dead player does not lose hunger")
+	stats.reset()
+	check_eq(stats.health, 100, "new run health")
+	check_eq(stats.hunger, 100, "new run hunger")
+
+
+func test_meat_stack_can_be_moved_and_consumed() -> void:
+	hud = HUD_SCENE.instantiate()
+	tree.root.add_child(hud)
+	var hotbar = hud.get_node("Hotbar")
+	hotbar.update_inventory({"wood": 3, "meat": 2})
+	check_eq(hotbar.get_slot_item(1), "meat", "food prefers free hotbar slot")
+	check(hotbar.move_item(1, 17), "food can be dragged to bag")
+	hotbar.update_inventory({"wood": 3, "meat": 1})
+	check_eq(hotbar.get_slot_item(17), "meat", "food keeps its slot")
+	hotbar.update_inventory({"wood": 3, "meat": 0})
+	check_eq(hotbar.get_slot_item(17), "", "last meat clears slot")

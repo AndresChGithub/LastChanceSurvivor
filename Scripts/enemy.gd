@@ -67,17 +67,19 @@ func try_attack() -> bool:
 	return true
 
 
-func take_damage(amount: int) -> void:
+func take_damage(amount: int) -> bool:
 	if state == State.DEAD or amount <= 0:
-		return
+		return false
 	health = maxi(0, health - amount)
 	if health == 0:
 		state = State.DEAD
 		velocity = Vector2.ZERO
 		queue_free()
+		return true
 	else:
 		hit_flash = 0.12
 		queue_redraw()
+	return false
 
 
 # Temporary pixel-art slime, drawn without an external asset.

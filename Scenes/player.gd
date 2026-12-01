@@ -19,6 +19,9 @@ var survival := preload("res://Scripts/survival_stats.gd").new()
 @onready var camera: Camera2D = $"../Camera2D"
 
 func _physics_process(delta: float) -> void:
+	if not is_alive():
+		velocity = Vector2.ZERO
+		return
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	var direction = Input.get_vector(
 		"move_left", "move_right",
@@ -139,6 +142,8 @@ func render_chunk(chunk: Game_Data.Chunk):
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_alive():
+		return
 	if event.is_action_pressed("harvest"):
 		if not try_attack_enemy():
 			try_harvest()
@@ -178,12 +183,19 @@ func try_attack_enemy() -> bool:
 	if not is_alive() or attack_cooldown > 0.0:
 		return true
 
-	closest_enemy.take_damage(attack_damage_for(equipped_item))
+	_hit_enemy(closest_enemy)
 	attack_cooldown = ATTACK_INTERVAL
 	return true
 
 
+func _hit_enemy(enemy: EnemyScript) -> void:
+	if is_alive() and enemy.take_damage(attack_damage_for(equipped_item)):
+		resource_collected.emit("meat", 1)
+
+
 func try_harvest() -> void:
+	if not is_alive():
+		return
 	var closest_resource: Node2D = null
 	var closest_distance: float = INF
 

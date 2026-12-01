@@ -80,6 +80,9 @@ func _prepare_tables() -> bool:
 			hoe INTEGER NOT NULL DEFAULT 0,
 			health INTEGER NOT NULL DEFAULT 100,
 			hunger INTEGER NOT NULL DEFAULT 100,
+			meat INTEGER NOT NULL DEFAULT 0,
+			death_count INTEGER NOT NULL DEFAULT 0,
+			run_ended INTEGER NOT NULL DEFAULT 0,
 			inventory_layout TEXT NOT NULL DEFAULT '[]',
 			PRIMARY KEY (world_id, player_uid)
 		);
@@ -101,7 +104,7 @@ func _prepare_tables() -> bool:
 			push_error(last_error + " " + db.error_message)
 			return false
 
-	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column()
+	return _ensure_crafting_columns() and _ensure_survival_columns() and _ensure_inventory_layout_column() and _ensure_run_columns()
 
 
 func _ensure_crafting_columns() -> bool:
@@ -154,6 +157,22 @@ func _ensure_inventory_layout_column() -> bool:
 		last_error = "Could not update inventory layout."
 		push_error(last_error + " " + db.error_message)
 		return false
+	return true
+
+
+func _ensure_run_columns() -> bool:
+	if not db.query("PRAGMA table_info(world_players);"):
+		last_error = "Could not inspect run data."
+		return false
+	var columns: Array[String] = []
+	for row in db.query_result:
+		columns.append(str(row["name"]))
+	for column in ["meat", "death_count", "run_ended"]:
+		if column not in columns:
+			if not db.query("ALTER TABLE world_players ADD COLUMN %s INTEGER NOT NULL DEFAULT 0;" % column):
+				last_error = "Could not update run data."
+				push_error(last_error + " " + db.error_message)
+				return false
 	return true
 
 
@@ -373,7 +392,7 @@ func enter_world(world_id: String) -> bool:
 		last_error = "Could not prepare player for world."
 		return false
 
-	var progress_sql = "SELECT score, pos_x, pos_y, wood, stone, fiber, knife, axe, string, bow, pickaxe, hoe, health, hunger, inventory_layout FROM world_players WHERE world_id = ? AND player_uid = ?;"
+	var progress_sql = "SELECT score, pos_x, pos_y, wood, stone, fiber, knife, axe, string, bow, pickaxe, hoe, health, hunger, inventory_layout, meat, death_count, run_ended FROM world_players WHERE world_id = ? AND player_uid = ?;"
 	if not db.query_with_bindings(progress_sql, [world_id, get_current_player_uid()]):
 		last_error = "Could not load player progress."
 		return false
@@ -393,6 +412,9 @@ func enter_world(world_id: String) -> bool:
 	current_world_id = world_id
 	current_world_seed = world_seed
 	current_account.score = int(progress["score"])
+	current_account.death_count = int(progress["death_count"])
+	current_account.run_ended = int(progress["run_ended"]) != 0
+	current_account.survival.reset_timers()
 	current_account.survival.health = int(progress["health"])
 	current_account.survival.hunger = int(progress["hunger"])
 	current_account.inventory_layout.clear()
@@ -412,6 +434,7 @@ func enter_world(world_id: String) -> bool:
 	current_account.item_dict["bow"] = int(progress["bow"])
 	current_account.item_dict["pickaxe"] = int(progress["pickaxe"])
 	current_account.item_dict["hoe"] = int(progress["hoe"])
+	current_account.item_dict["meat"] = int(progress["meat"])
 	current_account.broken_terrain.clear()
 	for row in terrain_rows:
 		var pos = Vector2i(int(row["pos_x"]), int(row["pos_y"]))
@@ -438,7 +461,7 @@ func save_current_account() -> bool:
 	var sql = """
 		UPDATE world_players SET score = ?, pos_x = ?, pos_y = ?,
 			wood = ?, stone = ?, fiber = ?, knife = ?, axe = ?, string = ?,
-			bow = ?, pickaxe = ?, hoe = ?, health = ?, hunger = ?, inventory_layout = ? WHERE world_id = ? AND player_uid = ?;
+			bow = ?, pickaxe = ?, hoe = ?, health = ?, hunger = ?, inventory_layout = ?, meat = ?, death_count = ?, run_ended = ? WHERE world_id = ? AND player_uid = ?;
 	"""
 	var values = [
 		current_account.score,
@@ -456,6 +479,9 @@ func save_current_account() -> bool:
 		current_account.survival.health,
 		current_account.survival.hunger,
 		JSON.stringify(current_account.inventory_layout),
+		current_account.item_dict.get("meat", 0),
+		current_account.death_count,
+		int(current_account.run_ended),
 		current_world_id,
 		get_current_player_uid()
 	]

@@ -11,7 +11,7 @@ const WORLD_PLAYER_COLUMNS = [
 	"world_id", "player_uid", "level", "coins", "score",
 	"pos_x", "pos_y", "wood", "stone", "fiber",
 	"knife", "axe", "string", "bow", "pickaxe", "hoe",
-	"health", "hunger", "inventory_layout",
+	"health", "hunger", "inventory_layout", "meat", "death_count", "run_ended",
 ]
 
 var tree: SceneTree
@@ -471,3 +471,76 @@ func test_inventory_layout_migration() -> void:
 	check(manager.enter_world(world_id), "existing world loads")
 	check_eq(manager.current_account.inventory_layout.size(), 0, "old layout defaults empty")
 	check_eq(manager.current_account.item_dict["knife"], 3, "old inventory preserved")
+
+
+func test_run_data_migrates_and_preserves_existing_items() -> void:
+	manager = _open_manager()
+	check(_register_and_login("old_run"), "register and login")
+	var world_id: String = manager.create_world("Old world", 99)
+	check(manager.enter_world(world_id), "enter old world")
+	manager.current_account.item_dict["knife"] = 2
+	manager.current_account.survival.health = 77
+	check(manager.save_current_account(), "save old data")
+	for column in ["meat", "death_count", "run_ended"]:
+		check(manager.db.query("ALTER TABLE world_players DROP COLUMN %s;" % column), "simulate old schema")
+	_reopen_manager()
+	check(manager.database_ready, "migration succeeded")
+	check(manager.login_account("old_run", PASSWORD), "login after migration")
+	check(manager.enter_world(world_id), "enter old world again")
+	check_eq(manager.current_account.item_dict["knife"], 2, "knife preserved")
+	check_eq(manager.current_account.survival.health, 77, "health preserved")
+	check_eq(manager.current_account.item_dict["meat"], 0, "meat defaults to zero")
+	check_eq(manager.current_account.death_count, 0, "deaths default to zero")
+	check(not manager.current_account.run_ended, "existing run stays active")
+
+
+func test_meat_and_death_are_saved_per_world() -> void:
+	manager = _open_manager()
+	check(_register_and_login("run_test"), "register and login")
+	var world_a: String = manager.create_world("A", 1)
+	var world_b: String = manager.create_world("B", 2)
+	check(manager.enter_world(world_b), "enter B")
+	manager.current_account.item_dict["wood"] = 8
+	manager.current_account.item_dict["meat"] = 4
+	check(manager.enter_world(world_a), "enter A and save B")
+	manager.current_account.item_dict["meat"] = 3
+	manager.current_account.item_dict["knife"] = 1
+	manager.current_account.position = Vector2i(123, 456)
+	manager.current_account.score = 42
+	manager.current_account.inventory_layout.append("meat")
+	manager.current_account.survival.hunger = 33
+	manager.mark_terrain_broken(Vector2i(300, 400))
+	check(manager.save_current_account(), "save live run")
+	_reopen_manager()
+	check(manager.login_account("run_test", PASSWORD), "login again")
+	check(manager.enter_world(world_a), "reenter A")
+	check_eq(manager.current_account.item_dict["meat"], 3, "meat persisted")
+	manager.current_account.end_run()
+	manager.current_account.end_run()
+	check_eq(manager.current_account.death_count, 1, "death counted only once")
+	check(manager.save_current_account(), "save death immediately")
+	_reopen_manager()
+	check(manager.login_account("run_test", PASSWORD), "login after death")
+	check(manager.enter_world(world_a), "reenter dead world")
+	var account = manager.current_account
+	check(account.run_ended, "dead state persisted")
+	check_eq(account.survival.health, 0, "cannot avoid death by reopening")
+	check_eq(account.death_count, 1, "death count persisted")
+	check_eq(account.position, Vector2i.ZERO, "position reset")
+	check_eq(account.score, 0, "run score reset")
+	check_eq(account.inventory_layout.size(), 0, "slot arrangement reset")
+	for item in account.item_dict:
+		check_eq(account.item_dict[item], 0, "lost item: " + item)
+	check(manager.is_terrain_broken(Vector2i(300, 400)), "world terrain retained")
+	account.start_run()
+	check(not account.run_ended, "new run active")
+	check_eq(account.survival.health, 100, "new run health restored")
+	check_eq(account.survival.hunger, 100, "new run hunger restored")
+	check(manager.save_current_account(), "save restart")
+	check(manager.enter_world(world_b), "enter unaffected world")
+	check_eq(account.item_dict["wood"], 8, "other world's wood retained")
+	check_eq(account.item_dict["meat"], 4, "other world's meat retained")
+	check_eq(account.death_count, 0, "other world's death count unaffected")
+	check(manager.enter_world(world_a), "return to restarted world")
+	check(not account.run_ended, "restart persisted")
+	check_eq(account.death_count, 1, "death count retained across runs")

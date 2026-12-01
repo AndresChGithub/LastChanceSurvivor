@@ -6,7 +6,7 @@ signal layout_changed
 
 const SLOT_COUNT: int = 6
 const INVENTORY_SLOT_COUNT: int = 18
-const ITEM_ORDER = ["wood", "stone", "fiber", "knife", "axe", "string", "bow", "pickaxe", "hoe"]
+const ITEM_ORDER = ["wood", "stone", "fiber", "knife", "axe", "string", "bow", "pickaxe", "hoe", "meat"]
 const ITEM_ICONS = {
 	"wood": preload("res://Assets/tree_.png"),
 	"stone": preload("res://Assets/boulder.png"),
@@ -56,8 +56,15 @@ func update_inventory(items: Dictionary) -> void:
 		var item: String = ITEM_ORDER[i]
 		if item_counts.get(item, 0) <= 0 or get_layout().has(item):
 			continue
-		if get_slot_item(i).is_empty():
-			_write_slot(i, item)
+		var preferred: int = i
+		# Food is easier to use if a free hotbar slot is available.
+		if item == "meat":
+			for j in range(SLOT_COUNT):
+				if get_slot_item(j).is_empty():
+					preferred = j
+					break
+		if get_slot_item(preferred).is_empty():
+			_write_slot(preferred, item)
 		else:
 			for j in range(INVENTORY_SLOT_COUNT):
 				if get_slot_item(j).is_empty():
@@ -241,6 +248,8 @@ func _draw_slot(button: Button, item_name: String, index: int) -> void:
 	number_label.text = str(index + 1) if index >= 0 else ""
 	quantity_label.text = str(count) if count > 0 else ""
 	button.tooltip_text = "Empty" if item_name == "" else "%s: %d" % [item_name.capitalize(), count]
+	if item_name == "meat":
+		button.tooltip_text += " (select and press E to eat)"
 
 
 func _make_label(button: Button, node_name: String, pos: Vector2, label_size: Vector2, font_size: int, alignment: HorizontalAlignment) -> void:

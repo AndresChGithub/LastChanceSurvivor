@@ -102,3 +102,28 @@ func test_spawner_respects_capacity_and_depleted_health() -> void:
 	player.health = 0
 	check(not spawner.spawn_enemy(), "no spawn for depleted player")
 	check_eq(spawner.enemies.size(), 0, "no unexpected enemies")
+
+
+func test_enemy_kill_reports_loot_only_once() -> void:
+	check(not enemy.take_damage(10), "nonlethal hit does not award meat")
+	check(enemy.take_damage(20), "lethal hit awards meat")
+	check(not enemy.take_damage(20), "dead enemy cannot award meat twice")
+
+
+func test_player_receives_one_meat_per_enemy() -> void:
+	var attacker := PlayerScript.new()
+	attacker.equipped_item = "axe"
+	var loot: Array[int] = []
+	attacker.resource_collected.connect(func(item: String, amount: int):
+		if item == "meat":
+			loot.append(amount)
+	)
+	attacker._hit_enemy(enemy)
+	check_eq(loot.size(), 0, "nonlethal attack gives no meat")
+	attacker._hit_enemy(enemy)
+	check_eq(loot.size(), 1, "lethal attack gives loot")
+	if loot.size() == 1:
+		check_eq(loot[0], 1, "one meat per kill")
+	attacker._hit_enemy(enemy)
+	check_eq(loot.size(), 1, "cannot loot same enemy twice")
+	attacker.free()
