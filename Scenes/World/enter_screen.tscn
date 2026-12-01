@@ -1,0 +1,70 @@
+[gd_scene format=3 uid="uid://23fn7uowrcib"]
+
+[ext_resource type="PackedScene" uid="uid://dbmvljdi817xk" path="res://Scenes/Entities/player.tscn" id="1_ipt2n"]
+[ext_resource type="Texture2D" uid="uid://gvqhngh1f0pt" path="res://Assets/Sprites/title_text.png" id="2_r3yvp"]
+[ext_resource type="Texture2D" uid="uid://dxwr5vrkb0d88" path="res://Assets/Sprites/signup_text.png" id="3_j8yyg"]
+[ext_resource type="Texture2D" uid="uid://8irlv4k6oqk4" path="res://Assets/Sprites/login_text.png" id="4_t71ox"]
+[ext_resource type="Texture2D" uid="uid://d2wvhd6t10s8f" path="res://Assets/Sprites/arrow_keys.png" id="5_iad67"]
+[ext_resource type="Script" uid="uid://cem5yoy1fnlmo" path="res://Scripts/Menus/login_area.gd" id="6_j8yyg"]
+[ext_resource type="Script" uid="uid://ccbh0ty4riv50" path="res://Scripts/Menus/signup_area.gd" id="7_t71ox"]
+[ext_resource type="Script" path="res://Scripts/Gameplay/grass_floor.gd" id="grass_floor"]
+
+[ext_resource type="PackedScene" path="res://Scenes/HUD/MobileControls.tscn" id="8_mobile"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_d13se"]
+size = Vector2(1109, 1692)
+
+[node name="Enter_Screen" type="Node2D" unique_id=562765908]
+
+[node name="GrassFloor" type="Node2D" parent="."]
+z_index = -10
+script = ExtResource("grass_floor")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=872587082]
+
+[node name="Player" parent="." unique_id=252370134 instance=ExtResource("1_ipt2n")]
+
+[node name="TitleText" type="Sprite2D" parent="." unique_id=913810596]
+position = Vector2(0, -100)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("2_r3yvp")
+
+[node name="SignupText" type="Sprite2D" parent="." unique_id=2025407669]
+position = Vector2(-200, 50)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("3_j8yyg")
+
+[node name="Signup_Area" type="Area2D" parent="SignupText" unique_id=1670245197]
+script = ExtResource("7_t71ox")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SignupText/Signup_Area" unique_id=1411798614]
+rotation = -3.1415925
+scale = Vector2(0.25, 0.08)
+shape = SubResource("RectangleShape2D_d13se")
+
+[node name="LoginText" type="Sprite2D" parent="." unique_id=1260503900]
+position = Vector2(200, 50)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("4_t71ox")
+
+[node name="Login_Area" type="Area2D" parent="LoginText" unique_id=1769634416]
+script = ExtResource("6_j8yyg")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LoginText/Login_Area" unique_id=1668030313]
+scale = Vector2(-0.25, 0.08)
+shape = SubResource("RectangleShape2D_d13se")
+
+[node name="ArrowKeys" type="Sprite2D" parent="." unique_id=1047528196]
+position = Vector2(0, 100)
+scale = Vector2(3, 3)
+texture = ExtResource("5_iad67")
+
+[node name="MobileCanvas" type="CanvasLayer" parent="."]
+
+[node name="MobileControls" parent="MobileCanvas" instance=ExtResource("8_mobile")]
+player_path = NodePath("../../Player")
+keyboard_hint_path = NodePath("../../ArrowKeys")
+show_actions = false
+
+[connection signal="body_entered" from="SignupText/Signup_Area" to="SignupText/Signup_Area" method="_on_body_entered"]
+[connection signal="body_entered" from="LoginText/Login_Area" to="LoginText/Login_Area" method="_on_body_entered"]

@@ -3,7 +3,7 @@ extends "res://tests/test_case.gd"
 ## accounts, worlds, and per-world progress.
 ## Every write test uses its own throwaway .db file, never the real save file.
 
-const MANAGER_SCRIPT = "res://Scripts/DatabaseManager.gd"
+const MANAGER_SCRIPT = "res://Scripts/Backend/DatabaseManager.gd"
 const PASSWORD = "Password1"
 const EXPECTED_TABLES = ["players", "worlds", "world_players", "world_terrain_changes"]
 const PLAYER_COLUMNS = ["id", "player_uid", "username", "password_hash", "password_salt", "role"]
@@ -375,7 +375,7 @@ func test_crafted_items_persist_in_the_correct_world() -> void:
 	inventory["wood"] = 5
 	inventory["stone"] = 8
 	inventory["fiber"] = 3
-	var crafting := preload("res://Scripts/crafting.gd").new()
+	var crafting := preload("res://Scripts/Inventory/crafting.gd").new()
 	check(crafting.craft("knife", inventory), "craft a knife")
 	for item in ["axe", "string", "bow", "pickaxe", "hoe"]:
 		inventory[item] = 2

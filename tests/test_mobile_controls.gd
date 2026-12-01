@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 
-const MobileControls = preload("res://Scripts/mobile_controls.gd")
+const MobileControls = preload("res://Scripts/Mobile/mobile_controls.gd")
 
 
 func test_joystick_dead_zone() -> void:

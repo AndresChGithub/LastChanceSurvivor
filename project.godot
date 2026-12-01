@@ -15,13 +15,13 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="LastChanceSurvivor"
-run/main_scene="uid://23fn7uowrcib"
+run/main_scene="res://Scenes/World/enter_screen.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 
-DatabaseManager="*uid://bw708av6flugs"
-AudioManager="*res://Scripts/AudioManager.gd"
+DatabaseManager="*res://Scripts/Backend/DatabaseManager.gd"
+AudioManager="*res://Scripts/Audio/AudioManager.gd"
 
 [display]
 

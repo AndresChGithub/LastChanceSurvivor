@@ -1,0 +1,193 @@
+[gd_scene format=3 uid="uid://n6iyb86qj7nq"]
+
+[ext_resource type="Script" uid="uid://d3hwpsensigyr" path="res://Scripts/Gameplay/Game.gd" id="1_game"]
+[ext_resource type="PackedScene" uid="uid://dbmvljdi817xk" path="res://Scenes/Entities/player.tscn" id="1_iukft"]
+[ext_resource type="PackedScene" uid="uid://c87sdbvtrnkf6" path="res://Scenes/HUD/SurvivalHUD.tscn" id="3_survival"]
+[ext_resource type="Script" uid="uid://diw7fb8hrspcv" path="res://Scripts/Gameplay/enemy_spawner.gd" id="4_enemy_spawner"]
+[ext_resource type="Script" path="res://Scripts/Gameplay/grass_floor.gd" id="grass_floor"]
+
+[ext_resource type="PackedScene" path="res://Scenes/HUD/MobileControls.tscn" id="5_mobile"]
+
+[node name="Game" type="Node2D" unique_id=735513906]
+script = ExtResource("1_game")
+allow_guest_testing = true
+
+[node name="GrassFloor" type="Node2D" parent="."]
+z_index = -10
+script = ExtResource("grass_floor")
+use_world_seed = true
+
+[node name="Player" parent="." unique_id=713716686 instance=ExtResource("1_iukft")]
+
+[node name="EnemySpawner" type="Node2D" parent="." unique_id=2094529395]
+script = ExtResource("4_enemy_spawner")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=904886644]
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1300998795]
+
+[node name="HUD" type="Control" parent="CanvasLayer" unique_id=2000841687]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="StatusLabel" type="Label" parent="CanvasLayer/HUD" unique_id=350981258]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -180.0
+offset_top = -54.0
+offset_right = 180.0
+offset_bottom = -42.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+horizontal_alignment = 1
+
+[node name="StatusTimer" type="Timer" parent="CanvasLayer/HUD" unique_id=805277669]
+wait_time = 2.5
+one_shot = true
+
+[node name="MenuButton" type="MenuButton" parent="CanvasLayer/HUD" unique_id=1167660794]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -8.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = 8.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 12
+text = "Menu ▾"
+flat = false
+
+[node name="CraftingToggle" type="Button" parent="CanvasLayer/HUD" unique_id=2124551254]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+theme_override_font_sizes/font_size = 12
+text = "Crafting"
+
+[node name="CraftingPanel" type="PanelContainer" parent="CanvasLayer/HUD" unique_id=710021560]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 36.0
+offset_right = 206.0
+
+[node name="Recipes" type="VBoxContainer" parent="CanvasLayer/HUD/CraftingPanel" unique_id=836591550]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="CanvasLayer/HUD/CraftingPanel/Recipes" unique_id=1615306950]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Crafting / Owned items"
+horizontal_alignment = 1
+
+[node name="Knife" type="Button" parent="CanvasLayer/HUD/CraftingPanel/Recipes" unique_id=869298293]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Knife"
+alignment = 0
+
+[node name="Axe" type="Button" parent="CanvasLayer/HUD/CraftingPanel/Recipes" unique_id=635708468]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Axe"
+alignment = 0
+
+[node name="String" type="Button" parent="CanvasLayer/HUD/CraftingPanel/Recipes" unique_id=811566364]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "String"
+alignment = 0
+
+[node name="Bow" type="Button" parent="CanvasLayer/HUD/CraftingPanel/Recipes" unique_id=833737911]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Bow"
+alignment = 0
+
+[node name="Pickaxe" type="Button" parent="CanvasLayer/HUD/CraftingPanel/Recipes" unique_id=1997061633]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Pickaxe"
+alignment = 0
+
+[node name="Hoe" type="Button" parent="CanvasLayer/HUD/CraftingPanel/Recipes" unique_id=236638722]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Hoe"
+alignment = 0
+
+[node name="SurvivalHUD" parent="CanvasLayer/HUD" unique_id=931919359 instance=ExtResource("3_survival")]
+layout_mode = 1
+
+[node name="MobileControls" parent="CanvasLayer/HUD" instance=ExtResource("5_mobile")]
+layout_mode = 1
+player_path = NodePath("../../../Player")
+
+[node name="DeathScreen" type="ColorRect" parent="CanvasLayer/HUD" unique_id=1430869218]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.04, 0.04, 0.85)
+
+[node name="Center" type="CenterContainer" parent="CanvasLayer/HUD/DeathScreen" unique_id=6329462]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="CanvasLayer/HUD/DeathScreen/Center" unique_id=973954938]
+custom_minimum_size = Vector2(290, 0)
+layout_mode = 2
+
+[node name="Content" type="VBoxContainer" parent="CanvasLayer/HUD/DeathScreen/Center/Panel" unique_id=1899532890]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="CanvasLayer/HUD/DeathScreen/Center/Panel/Content" unique_id=128108934]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.33, 0.3, 1)
+theme_override_font_sizes/font_size = 28
+text = "YOU DIED"
+horizontal_alignment = 1
+
+[node name="Message" type="Label" parent="CanvasLayer/HUD/DeathScreen/Center/Panel/Content" unique_id=577348378]
+custom_minimum_size = Vector2(270, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Your items are lost."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="NewRun" type="Button" parent="CanvasLayer/HUD/DeathScreen/Center/Panel/Content" unique_id=1621644175]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Start New Run"
+
+[node name="MainMenu" type="Button" parent="CanvasLayer/HUD/DeathScreen/Center/Panel/Content" unique_id=1947368860]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Return to Main Menu"

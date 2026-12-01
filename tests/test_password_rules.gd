@@ -1,10 +1,10 @@
 extends "res://tests/test_case.gd"
 ## Verifies the password rules and that the signup screen enforces them.
-## The rules live in DatabaseManager.check_password(); Scenes/signup.gd
+## The rules live in DatabaseManager.check_password(); Scripts/Menus/signup.gd
 ## calls it through good_password().
 
-const SIGNUP_SCRIPT = "res://Scenes/signup.gd"
-const SIGNUP_SCENE = "res://Scenes/signup.tscn"
+const SIGNUP_SCRIPT = "res://Scripts/Menus/signup.gd"
+const SIGNUP_SCENE = "res://Scenes/Menus/signup.tscn"
 const TOO_SHORT = "passwords must be at least 8 characters"
 const NO_CAPITAL = "password must contain a capital letter"
 

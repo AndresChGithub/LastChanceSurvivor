@@ -1,7 +1,7 @@
 extends "res://tests/test_case.gd"
 
-const Stats = preload("res://Scripts/survival_stats.gd")
-const HUD_SCENE = preload("res://Scenes/SurvivalHUD.tscn")
+const Stats = preload("res://Scripts/Gameplay/survival_stats.gd")
+const HUD_SCENE = preload("res://Scenes/HUD/SurvivalHUD.tscn")
 
 var tree: SceneTree
 var hud: Control

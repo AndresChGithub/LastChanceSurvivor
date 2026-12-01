@@ -1,6 +1,6 @@
 extends "res://tests/test_case.gd"
 
-const CraftingScript = preload("res://Scripts/crafting.gd")
+const CraftingScript = preload("res://Scripts/Inventory/crafting.gd")
 
 
 func test_all_recipes_consume_ingredients_and_add_output() -> void:

@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Verifies chunk terrain generation (Game_Data.Chunk in Scripts/backend.gd).
+## Verifies chunk terrain generation (Game_Data.Chunk in Scripts/Backend/backend.gd).
 ## Worlds are only saved as a seed, so the same seed MUST always rebuild the
 ## same terrain, or broken trees/boulders would reappear in the wrong places.
 

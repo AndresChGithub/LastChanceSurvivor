@@ -1,11 +1,11 @@
 extends "res://tests/test_case.gd"
-## Verifies harvesting trees, boulders and plants (Scenes/tree.gd).
+## Verifies harvesting trees, boulders and plants (Scripts/Gameplay/tree.gd).
 ## Nobody is signed in while tests run, so nothing here touches the save file.
 
 const SCENES = {
-	"res://Scenes/Tree.tscn": "wood",
-	"res://Scenes/Boulder.tscn": "stone",
-	"res://Scenes/Plant.tscn": "fiber",
+	"res://Scenes/Entities/Tree.tscn": "wood",
+	"res://Scenes/Entities/Boulder.tscn": "stone",
+	"res://Scenes/Entities/Plant.tscn": "fiber",
 }
 
 var tree: SceneTree
@@ -39,7 +39,7 @@ func test_each_scene_gives_its_own_resource() -> void:
 
 func test_one_resource_per_hit_including_the_final_hit() -> void:
 	# Regression test: the final hit used to award the resource twice.
-	var node := _spawn("res://Scenes/Tree.tscn")
+	var node := _spawn("res://Scenes/Entities/Tree.tscn")
 	for i in node.hits_to_break:
 		node.harvest()
 	check_eq(collected.size(), node.hits_to_break, "one reward per hit")
@@ -50,7 +50,7 @@ func test_one_resource_per_hit_including_the_final_hit() -> void:
 
 
 func test_breaks_after_enough_hits() -> void:
-	var node := _spawn("res://Scenes/Boulder.tscn")
+	var node := _spawn("res://Scenes/Entities/Boulder.tscn")
 	for i in node.hits_to_break - 1:
 		node.harvest()
 	check(not node.is_queued_for_deletion(), "should survive until the last hit")
@@ -60,7 +60,7 @@ func test_breaks_after_enough_hits() -> void:
 
 
 func test_hitting_a_broken_object_gives_nothing() -> void:
-	var node := _spawn("res://Scenes/Plant.tscn")
+	var node := _spawn("res://Scenes/Entities/Plant.tscn")
 	for i in node.hits_to_break:
 		node.harvest()
 	var before := collected.size()
@@ -80,7 +80,7 @@ func test_pickaxe_harvests_all_three_hits_from_each_resource() -> void:
 
 
 func test_pickaxe_only_collects_remaining_hits() -> void:
-	var node := _spawn("res://Scenes/Tree.tscn")
+	var node := _spawn("res://Scenes/Entities/Tree.tscn")
 	node.harvest()
 	node.harvest()
 	collected.clear()

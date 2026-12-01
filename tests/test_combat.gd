@@ -1,9 +1,9 @@
 extends "res://tests/test_case.gd"
 
-const EnemyScene = preload("res://Scenes/Enemy.tscn")
-const EnemyScript = preload("res://Scripts/enemy.gd")
-const PlayerScript = preload("res://Scenes/player.gd")
-const Spawner = preload("res://Scripts/enemy_spawner.gd")
+const EnemyScene = preload("res://Scenes/Entities/Enemy.tscn")
+const EnemyScript = preload("res://Scripts/Gameplay/enemy.gd")
+const PlayerScript = preload("res://Scripts/Gameplay/player.gd")
+const Spawner = preload("res://Scripts/Gameplay/enemy_spawner.gd")
 
 class TestPlayer extends Node2D:
 	var health: int = 100
