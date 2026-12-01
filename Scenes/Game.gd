@@ -7,6 +7,7 @@ extends Node2D
 enum MenuItem { ACCOUNT, SAVE, SAVE_AND_EXIT, ADD_TEST_WOOD }
 
 @onready var player: CharacterBody2D = $Player
+@onready var survival_hud = $CanvasLayer/HUD/SurvivalHUD
 @onready var status_label: Label = $CanvasLayer/HUD/StatusLabel
 @onready var status_timer: Timer = $CanvasLayer/HUD/StatusTimer
 @onready var menu_button: MenuButton = $CanvasLayer/HUD/MenuButton
@@ -14,10 +15,21 @@ enum MenuItem { ACCOUNT, SAVE, SAVE_AND_EXIT, ADD_TEST_WOOD }
 @onready var stone_label: Label = $CanvasLayer/HUD/ResourceBar/HBoxContainer/StoneLabel
 @onready var fiber_label: Label = $CanvasLayer/HUD/ResourceBar/HBoxContainer/FiberLabel
 
+@onready var crafting_toggle: Button = $CanvasLayer/HUD/CraftingToggle
+@onready var crafting_panel: PanelContainer = $CanvasLayer/HUD/CraftingPanel
+@onready var crafting_buttons: VBoxContainer = $CanvasLayer/HUD/CraftingPanel/Recipes
+
+var crafting := preload("res://Scripts/crafting.gd").new()
 var guest_resources: Dictionary[String, int] = {
 	"wood": 0,
 	"stone": 0,
-	"fiber": 0
+	"fiber": 0,
+	"knife": 0,
+	"axe": 0,
+	"string": 0,
+	"bow": 0,
+	"pickaxe": 0,
+	"hoe": 0
 }
 
 
@@ -39,7 +51,15 @@ func _ready() -> void:
 		)
 		return
 
+	if account != null:
+		player.survival = account.survival
+	survival_hud.bind_stats(player.survival)
+
 	_build_menu(account)
+	crafting_toggle.pressed.connect(_toggle_crafting)
+	for item in crafting.recipe_book:
+		var button := crafting_buttons.get_node(item.name.capitalize()) as Button
+		button.pressed.connect(_on_craft_pressed.bind(item.name))
 
 	if account != null and account.position != Vector2i.ZERO:
 		player.position = Vector2(account.position)
@@ -96,7 +116,7 @@ func _on_add_wood_pressed() -> void:
 
 
 func _on_resource_collected(resource_type: String, amount: int) -> void:
-	if not guest_resources.has(resource_type):
+	if resource_type not in ["wood", "stone", "fiber"]:
 		push_error("Unknown harvested resource: " + resource_type)
 		return
 
@@ -105,6 +125,26 @@ func _on_resource_collected(resource_type: String, amount: int) -> void:
 	else:
 		DatabaseManager.current_account.item_dict[resource_type] += amount
 
+	_update_resource_labels()
+
+
+func _toggle_crafting() -> void:
+	crafting_panel.visible = not crafting_panel.visible
+	crafting_toggle.text = "Close crafting" if crafting_panel.visible else "Crafting / Inventory"
+	if crafting_panel.visible:
+		_update_resource_labels()
+
+
+func _on_craft_pressed(item_name: String) -> void:
+	var inventory: Dictionary = guest_resources
+	if DatabaseManager.current_account != null:
+		inventory = DatabaseManager.current_account.item_dict
+
+	if not crafting.craft(item_name, inventory):
+		_show_status("Not enough resources to craft " + item_name)
+		return
+
+	_show_status("Crafted 1 " + item_name)
 	_update_resource_labels()
 
 
@@ -157,3 +197,10 @@ func _update_resource_labels() -> void:
 	wood_label.text = "Wood: %d" % resources["wood"]
 	stone_label.text = "Stone: %d" % resources["stone"]
 	fiber_label.text = "Fiber: %d" % resources["fiber"]
+
+	for item in crafting.recipe_book:
+		var button := crafting_buttons.get_node(item.name.capitalize()) as Button
+		var costs: PackedStringArray = []
+		for ingredient in item.recipe:
+			costs.append("%d %s" % [item.recipe[ingredient], ingredient])
+		button.text = "%s (%d owned)\n%s" % [item.name.capitalize(), resources.get(item.name, 0), ", ".join(costs)]

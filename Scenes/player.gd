@@ -5,6 +5,8 @@ signal resource_collected(resource_type: String, amount: int)
 
 const SPEED: float = 360.0
 
+var survival := preload("res://Scripts/survival_stats.gd").new()
+
 @onready var sprite: Sprite2D = $player_sprite
 @onready var interaction_range: Area2D = $InteractionRange
 @onready var camera: Camera2D = $"../Camera2D"
@@ -18,6 +20,22 @@ func _physics_process(_delta: float) -> void:
 	velocity = direction * SPEED
 	move_and_slide()
 	camera.position = position
+
+func take_damage(amount: int) -> void:
+	survival.take_damage(amount)
+
+
+func heal(amount: int) -> void:
+	survival.heal(amount)
+
+
+func reduce_hunger(amount: int) -> void:
+	survival.reduce_hunger(amount)
+
+
+func restore_hunger(amount: int) -> void:
+	survival.restore_hunger(amount)
+
 
 func render_chunks() -> void:
 	# chunk rendering
