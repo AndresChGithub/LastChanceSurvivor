@@ -1,16 +1,20 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://tde5711nhmkv"]
 
-[ext_resource type="Script" path="res://Scripts/Gameplay/enemy.gd" id="1_enemy"]
+[ext_resource type="Script" uid="uid://cc6rfp2jbvgtb" path="res://Scripts/Gameplay/enemy.gd" id="1_enemy"]
+[ext_resource type="Texture2D" uid="uid://cim6qyki1snwt" path="res://Assets/Sprites/zombie.png" id="2_jajit"]
 
 [sub_resource type="CircleShape2D" id="Circle_enemy"]
 radius = 12.0
 
-[node name="Enemy" type="CharacterBody2D" groups=["enemies"]]
+[node name="Enemy" type="CharacterBody2D" unique_id=977335663 groups=["enemies"]]
 z_index = 2
-motion_mode = 1
 collision_layer = 8
 collision_mask = 9
+motion_mode = 1
 script = ExtResource("1_enemy")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=677138593]
 shape = SubResource("Circle_enemy")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1453629014]
+texture = ExtResource("2_jajit")

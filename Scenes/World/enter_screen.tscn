@@ -7,16 +7,15 @@
 [ext_resource type="Texture2D" uid="uid://d2wvhd6t10s8f" path="res://Assets/Sprites/arrow_keys.png" id="5_iad67"]
 [ext_resource type="Script" uid="uid://cem5yoy1fnlmo" path="res://Scripts/Menus/login_area.gd" id="6_j8yyg"]
 [ext_resource type="Script" uid="uid://ccbh0ty4riv50" path="res://Scripts/Menus/signup_area.gd" id="7_t71ox"]
-[ext_resource type="Script" path="res://Scripts/Gameplay/grass_floor.gd" id="grass_floor"]
-
 [ext_resource type="PackedScene" path="res://Scenes/HUD/MobileControls.tscn" id="8_mobile"]
+[ext_resource type="Script" uid="uid://bjj0cd26r3qr5" path="res://Scripts/Gameplay/grass_floor.gd" id="grass_floor"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_d13se"]
 size = Vector2(1109, 1692)
 
 [node name="Enter_Screen" type="Node2D" unique_id=562765908]
 
-[node name="GrassFloor" type="Node2D" parent="."]
+[node name="GrassFloor" type="Node2D" parent="." unique_id=760327820]
 z_index = -10
 script = ExtResource("grass_floor")
 
@@ -59,9 +58,9 @@ position = Vector2(0, 100)
 scale = Vector2(3, 3)
 texture = ExtResource("5_iad67")
 
-[node name="MobileCanvas" type="CanvasLayer" parent="."]
+[node name="MobileCanvas" type="CanvasLayer" parent="." unique_id=251509130]
 
-[node name="MobileControls" parent="MobileCanvas" instance=ExtResource("8_mobile")]
+[node name="MobileControls" parent="MobileCanvas" unique_id=579146012 instance=ExtResource("8_mobile")]
 player_path = NodePath("../../Player")
 keyboard_hint_path = NodePath("../../ArrowKeys")
 show_actions = false
