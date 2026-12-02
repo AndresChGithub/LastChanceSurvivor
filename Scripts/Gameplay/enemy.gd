@@ -84,17 +84,8 @@ func take_damage(amount: int) -> bool:
 	return false
 
 
-# Draw the slime and its health bar without needing a sprite asset.
+# Draw the enemy's health bar.
 func _draw() -> void:
-	var outline := Color("#342039")
-	var body := Color("#a74a76") if hit_flash <= 0.0 else Color("#f4bdc8")
-	draw_rect(Rect2(-12, -8, 24, 18), outline)
-	draw_rect(Rect2(-8, -12, 16, 24), outline)
-	draw_rect(Rect2(-10, -6, 20, 14), body)
-	draw_rect(Rect2(-6, -10, 12, 20), body)
-	draw_rect(Rect2(-6, -8, 10, 3), Color("#d982a2"))
-	draw_rect(Rect2(-6, -3, 3, 4), outline)
-	draw_rect(Rect2(3, -3, 3, 4), outline)
 	# Scale the health bar to the remaining HP.
 	draw_rect(Rect2(-15, -21, 30, 5), Color("#242424"))
 	draw_rect(Rect2(-14, -20, 28 * float(health) / maxf(1.0, max_health), 3), Color("#dc5555"))

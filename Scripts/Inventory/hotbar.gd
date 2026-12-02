@@ -14,7 +14,12 @@ const ITEM_ICONS = {
 	"stone": preload("res://Assets/Sprites/boulder.png"),
 	"fiber": preload("res://Assets/Sprites/plant.png"),
 	"knife": preload("res://Assets/Sprites/knife.png"),
-	"axe": preload("res://Assets/Sprites/axe.png")
+	"axe": preload("res://Assets/Sprites/axe.png"),
+	"string": preload("res://Assets/Sprites/string.png"),
+	"bow": preload("res://Assets/Sprites/bow.png"),
+	"pickaxe": preload("res://Assets/Sprites/pickaxe.png"),
+	"hoe": preload("res://Assets/Sprites/hoe.png"),
+	"meat": preload("res://Assets/Sprites/meat.png")
 }
 
 # The first six slots are selectable; the other twelve are storage.
@@ -239,9 +244,6 @@ func _draw_slot(button: Button, item_name: String, index: int) -> void:
 	var count: int = item_counts.get(item_name, 0)
 	icon.texture = ITEM_ICONS.get(item_name)
 	name_label.text = item_name.capitalize() if icon.texture == null else ""
-	# Shorten the pickaxe label to fit the slot.
-	if item_name == "pickaxe":
-		name_label.text = "Pick"
 	number_label.text = str(index + 1) if index >= 0 else ""
 	quantity_label.text = str(count) if count > 0 else ""
 	button.tooltip_text = "Empty" if item_name == "" else "%s: %d" % [item_name.capitalize(), count]
