@@ -231,11 +231,14 @@ func test_damage_event_reports_actual_loss_before_death() -> void:
 	stats.health = 7
 	var events: Array[int] = []
 	stats.damage_taken.connect(func(amount: int): events.append(amount))
-	stats.changed.connect(func(): events.append(stats.health))
+	var on_changed := func(): events.append(stats.health)
+	stats.changed.connect(on_changed)
 	stats.take_damage(30)
 	check_eq(events, [7, 0], "actual damage emitted before lethal change")
 	stats.take_damage(5)
 	check_eq(events, [7, 0], "no extra damage at zero health")
+	# Break the reference cycle created by the callback capturing stats.
+	stats.changed.disconnect(on_changed)
 
 
 func test_profile_time_ignores_dead_player() -> void:

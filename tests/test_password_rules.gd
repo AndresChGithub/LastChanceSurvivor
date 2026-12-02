@@ -79,14 +79,14 @@ func test_capital_anywhere_is_enough() -> void:
 
 func test_signup_screen_rejects_short_password() -> void:
 	_open_signup_screen()
-	var username: LineEdit = screen.get_node("VBoxContainer/Username")
-	var password: LineEdit = screen.get_node("VBoxContainer/Password")
-	var status: Label = screen.get_node("VBoxContainer/StatusLabel")
+	var username: LineEdit = screen.get_node("Center/Panel/Margin/VBoxContainer/Username")
+	var password: LineEdit = screen.get_node("Center/Panel/Margin/VBoxContainer/Password")
+	var status: Label = screen.get_node("Center/Panel/Margin/VBoxContainer/StatusLabel")
 
 	username.text = "tester"
 	password.text = "Short1"
 	# Fire the same signal the real button fires (tests the scene wiring too).
-	screen.get_node("VBoxContainer/Button").button_down.emit()
+	screen.get_node("Center/Panel/Margin/VBoxContainer/Button").button_down.emit()
 
 	check_eq(password.text, "", "short password should be cleared from the field")
 	check_eq(password.placeholder_text, TOO_SHORT, "error shown in the password field")
@@ -95,12 +95,12 @@ func test_signup_screen_rejects_short_password() -> void:
 
 func test_signup_screen_rejects_password_without_capital() -> void:
 	_open_signup_screen()
-	var password: LineEdit = screen.get_node("VBoxContainer/Password")
-	var status: Label = screen.get_node("VBoxContainer/StatusLabel")
+	var password: LineEdit = screen.get_node("Center/Panel/Margin/VBoxContainer/Password")
+	var status: Label = screen.get_node("Center/Panel/Margin/VBoxContainer/StatusLabel")
 
-	screen.get_node("VBoxContainer/Username").text = "tester"
+	screen.get_node("Center/Panel/Margin/VBoxContainer/Username").text = "tester"
 	password.text = "longbutlowercase"
-	screen.get_node("VBoxContainer/Button").button_down.emit()
+	screen.get_node("Center/Panel/Margin/VBoxContainer/Button").button_down.emit()
 
 	check_eq(password.text, "", "weak password should be cleared from the field")
 	check_eq(status.text, NO_CAPITAL, "error shown in the status label")
@@ -108,12 +108,12 @@ func test_signup_screen_rejects_password_without_capital() -> void:
 
 func test_signup_screen_requires_username() -> void:
 	_open_signup_screen()
-	var password: LineEdit = screen.get_node("VBoxContainer/Password")
-	var status: Label = screen.get_node("VBoxContainer/StatusLabel")
+	var password: LineEdit = screen.get_node("Center/Panel/Margin/VBoxContainer/Password")
+	var status: Label = screen.get_node("Center/Panel/Margin/VBoxContainer/StatusLabel")
 
-	screen.get_node("VBoxContainer/Username").text = "   "
+	screen.get_node("Center/Panel/Margin/VBoxContainer/Username").text = "   "
 	password.text = "LongEnough1"
-	screen.get_node("VBoxContainer/Button").button_down.emit()
+	screen.get_node("Center/Panel/Margin/VBoxContainer/Button").button_down.emit()
 
 	check_eq(status.text, "Enter a username.", "blank username message")
 
@@ -124,12 +124,12 @@ func test_signup_screen_keeps_valid_password() -> void:
 	DatabaseManager.database_ready = false
 
 	_open_signup_screen()
-	var password: LineEdit = screen.get_node("VBoxContainer/Password")
+	var password: LineEdit = screen.get_node("Center/Panel/Margin/VBoxContainer/Password")
 	var original_placeholder := password.placeholder_text
 
-	screen.get_node("VBoxContainer/Username").text = "tester"
+	screen.get_node("Center/Panel/Margin/VBoxContainer/Username").text = "tester"
 	password.text = "LongEnough1"
-	screen.get_node("VBoxContainer/Button").button_down.emit()
+	screen.get_node("Center/Panel/Margin/VBoxContainer/Button").button_down.emit()
 
 	check_eq(password.text, "LongEnough1", "valid password should not be cleared")
 	check_eq(password.placeholder_text, original_placeholder, "no password error for a valid password")

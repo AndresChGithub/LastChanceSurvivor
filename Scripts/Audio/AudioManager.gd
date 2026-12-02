@@ -86,16 +86,20 @@ func _save_settings() -> void:
 	config.save(CONFIG_PATH)
 
 
-# Attach click sounds to buttons as scenes are loaded or created.
+# Attach click sounds after nodes enter the tree. Pass IDs because short-lived
+# buttons may be freed before the deferred connection runs.
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
-		_connect_button.call_deferred(node)
+		_connect_button.call_deferred(node.get_instance_id())
 	elif node is PopupMenu:
-		_connect_popup.call_deferred(node)
+		_connect_popup.call_deferred(node.get_instance_id())
 
 
-func _connect_button(node: Node) -> void:
-	if not is_instance_valid(node) or not node.is_inside_tree():
+func _connect_button(node_id: int) -> void:
+	if not is_instance_id_valid(node_id):
+		return
+	var node := instance_from_id(node_id) as Node
+	if node == null or not node.is_inside_tree():
 		return
 	var button := node as BaseButton
 	if button == null:
@@ -110,8 +114,11 @@ func _connect_button(node: Node) -> void:
 		button.button_down.connect(_click)
 
 
-func _connect_popup(node: Node) -> void:
-	if not is_instance_valid(node) or not node.is_inside_tree():
+func _connect_popup(node_id: int) -> void:
+	if not is_instance_id_valid(node_id):
+		return
+	var node := instance_from_id(node_id) as Node
+	if node == null or not node.is_inside_tree():
 		return
 	var popup := node as PopupMenu
 	if popup != null and not popup.id_pressed.is_connected(_popup_click):
