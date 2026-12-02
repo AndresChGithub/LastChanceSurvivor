@@ -1,0 +1,13 @@
+Last Chance Survivor - sound credits
+
+Kenney (https://kenney.nl/), CC0 1.0:
+- Impact Sounds: https://kenney.nl/assets/impact-sounds
+  Wood, stone, fiber, hit and hurt effects.
+- Interface Sounds: https://kenney.nl/assets/interface-sounds
+  Click, craft and error effects.
+- Digital Audio: https://kenney.nl/assets/digital-audio
+  Kill and death effects.
+
+Source pack assignments are taken from tools/install_web_sfx.py. The ten installed clips differ from the original synthesized fallback files; several contain Kenney artist metadata. Exact upstream file matches have not been independently verified.
+
+Eat effect (eat.ogg): original synthesized sound generated with AI assistance.
